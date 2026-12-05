@@ -1,0 +1,571 @@
+{
+  "session_id": "d303e66bb094533f8fbf6e8687d35743",
+  "challenges": [
+    {
+      "challenge_id": "8015e25bd6802f916a6ccdb2",
+      "category": "Blackhole",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/93d4d8a30fdf5332f650d635.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "blackhole",
+          "args": {
+            "outputname": "blackhole",
+            "dimensions": [
+              845,
+              617
+            ],
+            "circle_size": 7,
+            "frequency": 5,
+            "shape": "circle",
+            "circle_color": [
+              18,
+              10,
+              30
+            ],
+            "mirror_x": true,
+            "rotate_deg": 90
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:0",
+        "transforms": {
+          "mirror_x": true,
+          "rotate_deg": 90
+        },
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "option_in": [
+            "expanding_outward",
+            "contracting_inward"
+          ],
+          "slider_gte": 2
+        },
+        "fail_rules": {
+          "option_in": [
+            "completely_still"
+          ],
+          "slider_lte": 1
+        }
+      }
+    },
+    {
+      "challenge_id": "04ec829ec94b3e026b733f4b",
+      "category": "CafeWall",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/7a104468c5b93e8525d01dd8.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "cafewall",
+          "args": {
+            "dimension": 1046,
+            "brickcolor": [
+              256,
+              239,
+              212
+            ],
+            "bgcolor": [
+              5,
+              45,
+              41
+            ],
+            "crop": [
+              208,
+              193,
+              739,
+              739
+            ],
+            "mirror_x": true,
+            "rotate_deg": 0
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:1",
+        "transforms": {
+          "mirror_x": true,
+          "rotate_deg": 0
+        },
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "option_in": [
+            "slanted_alternating",
+            "slanted_same",
+            "wavy"
+          ],
+          "slider_abs_gte": 2
+        },
+        "fail_rules": {
+          "option_in": [
+            "perfectly_parallel"
+          ],
+          "slider_abs_lte": 1
+        }
+      }
+    },
+    {
+      "challenge_id": "bcfad1c9cb54be3156880871",
+      "category": "DakinPexc",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/42900d8f24376f16b043c3e4.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "dakinpexc",
+          "args": {
+            "panel_positions": [
+              3,
+              1,
+              0,
+              2
+            ],
+            "illusion_panels": [
+              1,
+              2,
+              3
+            ],
+            "control_panels": [
+              4
+            ],
+            "panels": [
+              {
+                "panel": 1,
+                "dimension": 480,
+                "bg_color": 152,
+                "black": [
+                  7,
+                  24,
+                  8
+                ],
+                "white": [
+                  233,
+                  240,
+                  245
+                ],
+                "control": false
+              },
+              {
+                "panel": 2,
+                "dimension": 480,
+                "bg_color": 102,
+                "black": [
+                  36,
+                  20,
+                  14
+                ],
+                "white": [
+                  217,
+                  244,
+                  236
+                ],
+                "control": false
+              },
+              {
+                "panel": 3,
+                "dimension": 320,
+                "bg_color": 123,
+                "black": [
+                  18,
+                  31,
+                  30
+                ],
+                "white": [
+                  233,
+                  246,
+                  248
+                ],
+                "control": false
+              },
+              {
+                "panel": 4,
+                "dimension": 320,
+                "bg_color": 93,
+                "black": [
+                  15,
+                  1,
+                  3
+                ],
+                "white": [
+                  227,
+                  220,
+                  254
+                ],
+                "control": true
+              }
+            ]
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:3",
+        "transforms": {},
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "panel_count_gte": 2
+        },
+        "fail_rules": {
+          "option_in": [
+            "none"
+          ]
+        }
+      }
+    },
+    {
+      "challenge_id": "79f3db71535a5aa5f3dd0602",
+      "category": "Dotill",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/789a99880ff5a0b6bbf9cb91.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "dotill",
+          "args": {
+            "dimension": [
+              643,
+              872
+            ],
+            "hlinefreq": 9,
+            "wlinefreq": 9,
+            "dotcolor": [
+              237,
+              231,
+              243
+            ],
+            "zone_positions": [
+              {
+                "number": 1,
+                "x": 678,
+                "y": 571
+              },
+              {
+                "number": 2,
+                "x": 775,
+                "y": 71
+              },
+              {
+                "number": 3,
+                "x": 387,
+                "y": 142
+              },
+              {
+                "number": 4,
+                "x": 290,
+                "y": 357
+              },
+              {
+                "number": 5,
+                "x": 96,
+                "y": 428
+              },
+              {
+                "number": 6,
+                "x": 193,
+                "y": 214
+              },
+              {
+                "number": 7,
+                "x": 581,
+                "y": 500
+              },
+              {
+                "number": 8,
+                "x": 484,
+                "y": 285
+              },
+              {
+                "number": 9,
+                "x": 678,
+                "y": 571
+              }
+            ]
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:4",
+        "transforms": {},
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "empty_click_count_gte": 2
+        },
+        "fail_rules": {
+          "option_in": [
+            "none"
+          ]
+        }
+      }
+    },
+    {
+      "challenge_id": "b2d1a669b8531d002f59ce34",
+      "category": "Enigma",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/28f3bd3b237671375efd656b.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "enigma",
+          "args": {
+            "dimension": 536,
+            "linecolors": [
+              224,
+              233,
+              235
+            ],
+            "bgcolor": [
+              9,
+              4,
+              10
+            ],
+            "circle1": [
+              102,
+              148,
+              255
+            ],
+            "circle2": [
+              102,
+              148,
+              255
+            ],
+            "expected_option": [
+              "shimmering_rotation",
+              "pulsing_in_out"
+            ],
+            "mirror_x": true,
+            "rotate_deg": 90
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:5",
+        "transforms": {
+          "mirror_x": true,
+          "rotate_deg": 90
+        },
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "option_in": [
+            "shimmering_rotation",
+            "pulsing_in_out"
+          ]
+        },
+        "fail_rules": {
+          "option_in": [
+            "completely_static"
+          ]
+        }
+      }
+    },
+    {
+      "challenge_id": "cd3359c51f8706f1196cab06",
+      "category": "Footsteps",
+      "media_type": "animated",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/324ecfee556bd9298d09ddc4.gif",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "footsteps",
+          "args": {
+            "speed": 2,
+            "strip_width": 16,
+            "block_width": 45,
+            "block_height": 22,
+            "y_yellow": 116,
+            "y_blue": 266,
+            "canvas_height": 360,
+            "canvas_width": 512
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:7",
+        "transforms": {},
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "option_in": [
+            "stepping_stuttering",
+            "oscillating_back_forth"
+          ]
+        },
+        "fail_rules": {
+          "option_in": [
+            "perfectly_constant"
+          ]
+        }
+      }
+    },
+    {
+      "challenge_id": "3bebf623a3883540e6ba4c76",
+      "category": "Grids2",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/324149e08de9490bcc37f185.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "grids2",
+          "args": {
+            "line_width": 5,
+            "line_color": [
+              122,
+              166,
+              147
+            ],
+            "fill_color": 249,
+            "fixation_xy": [
+              264,
+              113
+            ],
+            "mirror_x": true,
+            "rotate_deg": 270
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:8",
+        "transforms": {
+          "mirror_x": true,
+          "rotate_deg": 270
+        },
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "option_in": [
+            "some_disappear"
+          ],
+          "slider_gte": 10
+        },
+        "fail_rules": {
+          "option_in": [
+            "all_stay_visible"
+          ],
+          "slider_lte": 0
+        }
+      }
+    },
+    {
+      "challenge_id": "c9bf67e628adc5f10a39edbe",
+      "category": "Whiteill",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/ea9d1072145a855a2df4bf46.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "whiteill",
+          "args": {
+            "dimension": 719,
+            "bgrec1": 135,
+            "bar_a_on_dark": false,
+            "illusion_predicted_side": "-"
+          }
+        },
+        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:9",
+        "transforms": {},
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "slider_side": "-",
+          "slider_abs_gte": 1
+        },
+        "fail_rules": {
+          "slider_abs_lte": 0
+        }
+      }
+    }
+  ],
+  "generation_failures": [
+    {
+      "category": "Chromatic",
+      "error": "Chromatic source folder has no usable images"
+    },
+    {
+      "category": "Eyecolour",
+      "error": "Eyecolour source folder has no usable images"
+    },
+    {
+      "category": "CCOB",
+      "error": "CCOB source folder has no usable images"
+    }
+  ]
+}
