@@ -14,6 +14,8 @@ export type TestCategory =
     | (string & {});
 
 export type ChallengeInputType =
+    | 'single_select'
+    | 'multi_select'
     | 'radio_plus_slider'
     | 'swatch_selector'
     | 'multi_select_image_grid'

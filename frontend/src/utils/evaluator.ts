@@ -29,10 +29,15 @@ export function evaluateMockResponse(
 ): MockEvaluationResult {
     const { challengeId, category, answer, telemetry } = payload;
 
+    const telemetryFlag: MockEvaluationResult['telemetryFlag'] =
+        telemetry.flag === 'suspiciously_fast' || telemetry.flag === 'abnormally_long'
+            ? (telemetry.flag as MockEvaluationResult['telemetryFlag'])
+            : 'normal';
+
     const base = {
         challengeId,
         category,
-        telemetryFlag: telemetry.flag,
+        telemetryFlag,
         responseTimeMs: telemetry.response_time_ms,
     };
 
@@ -150,7 +155,7 @@ export function evaluateMockResponse(
                 return { ...base, verdict: 'INCOMPLETE', reason: 'Selectează cel puțin un panou sau None.' };
             }
             if (none) {
-                return { ...base, verdict: 'FAIL', reason: 'A fost selectat "None — they all look the same".' };
+                return { ...base, verdict: 'FAIL', reason: 'A fost selectat „Niciunul — toate par identice”.' };
             }
             if (panels.length >= 2) {
                 return {
@@ -173,7 +178,7 @@ export function evaluateMockResponse(
                 return {
                     ...base,
                     verdict: 'INCOMPLETE',
-                    reason: 'Click pe intersecții sau alege "I don\'t see any dots".',
+                    reason: 'Selectează intersecțiile sau alege „Nu observ niciun punct”.',
                 };
             }
             if (none || emptyPoints.length === 0) {

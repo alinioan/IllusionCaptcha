@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { ChallengeDefinition } from '../../types/challenge.types';
+import { getCopy, Language } from '../../i18n';
 
 interface StimulusRendererProps {
     challenge: ChallengeDefinition;
+    language: Language;
     answerValue: any;
     onAnswerChange: (val: any) => void;
     onMediaReady: () => void;
@@ -10,11 +12,13 @@ interface StimulusRendererProps {
 
 export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
                                                                       challenge,
+                                                                      language,
                                                                       answerValue,
                                                                       onAnswerChange,
                                                                       onMediaReady,
                                                                   }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const copy = getCopy(language);
 
     useEffect(() => {
         if (!challenge.mediaUrl) {
@@ -86,10 +90,6 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
                 ctx.fillRect(70, i * sh, 80, sh);
                 ctx.fillRect(w - 150, (i + 1) * sh, 80, sh);
             }
-            ctx.fillStyle = '#ef4444';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText('Bar A', 90, 22);
-            ctx.fillText('Bar B', w - 130, 22);
         } else if (challenge.category === 'CCOB') {
             const imgData = ctx.createImageData(w, h);
             const mid = w / 2;
@@ -108,10 +108,6 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
                 }
             }
             ctx.putImageData(imgData, 0, 0);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText('LEFT', 30, 30);
-            ctx.fillText('RIGHT', w - 75, 30);
         } else if (challenge.category === 'Footsteps') {
             let pos = 0;
             const renderStep = () => {
@@ -153,28 +149,36 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
         onAnswerChange({ points: updated, none: false });
     };
 
+    const toggleDakinPanel = (panelId: string) => {
+        const selectedPanels: string[] = answerValue?.panels ?? [];
+        const updated = selectedPanels.includes(panelId)
+            ? selectedPanels.filter((id) => id !== panelId)
+            : [...selectedPanels, panelId];
+        onAnswerChange({ panels: updated, none: false });
+    };
+
     return (
-        <div className="relative inline-flex items-center justify-center">
+        <div className="relative flex w-full max-w-[540px] items-center justify-center">
             {challenge.mediaUrl ? (
                 <img
                     key={challenge.id}
                     src={challenge.mediaUrl}
-                    alt="Visual stimulus"
+                    alt={copy.stimulusAlt}
                     draggable={false}
                     onLoad={onMediaReady}
                     style={{
-                        maxWidth: '420px',
-                        maxHeight: '420px',
+                        maxWidth: '540px',
+                        maxHeight: '540px',
                     }}
-                    className="block h-auto w-auto max-h-[420px] max-w-[420px] object-contain select-none"
+                    className="block h-auto w-auto max-h-[540px] max-w-full object-contain select-none"
                 />
             ) : (
                 <canvas
                     key={challenge.id}
                     ref={canvasRef}
-                    width={420}
-                    height={420}
-                    className="block max-h-[420px] max-w-[420px]"
+                    width={520}
+                    height={520}
+                    className="block h-auto w-full max-w-[520px]"
                 />
             )}
 
@@ -189,13 +193,33 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
                                     onClick={() => toggleDotZone(num)}
                                     className={`pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold transition-all ${
                                         isSelected
-                                            ? 'scale-110 border-indigo-400 bg-indigo-600 text-white shadow-md'
-                                            : 'border-slate-400/70 bg-white/85 text-slate-800 hover:bg-indigo-100'
+                                            ? 'scale-110 border-[#18181B] bg-[#18181B] text-white'
+                                            : 'border-[#77736B] bg-[#FCFBF9] text-[#18181B] hover:bg-[#E9E6DF]'
                                     }`}
                                 >
                                     {num}
                                 </button>
                             </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            {challenge.category === 'DakinPexc' && (
+                <div className="dakin-panel-overlay" aria-label={language === 'ro' ? 'Panouri vizuale selectabile' : 'Selectable visual panels'}>
+                    {(challenge.options ?? [1, 2, 3, 4].map((id) => ({ value: String(id), label: `Panel ${id}` }))).slice(0, 4).map((option) => {
+                        const selected = (answerValue?.panels ?? []).includes(option.value);
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-label={option.label}
+                                aria-pressed={selected}
+                                onClick={() => toggleDakinPanel(option.value)}
+                                className={selected ? 'is-selected' : ''}
+                            >
+                                <span>#{option.value}</span>
+                            </button>
                         );
                     })}
                 </div>

@@ -4,6 +4,7 @@ import {
     ChallengeOption,
     ChallengeResponsePayload,
 } from '../types/challenge.types';
+import { Language } from '../i18n';
 
 const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:8000';
@@ -84,6 +85,95 @@ export interface SessionResponse {
     verification_token?: string;
 }
 
+const CATEGORY_PROMPTS: Record<string, string> = {
+    Blackhole: 'Privește centrul fiecărui panou timp de aproximativ 2 secunde. În care panou centrul pare să se deschidă sau să se miște cel mai mult?',
+    CafeWall: 'Privește cele două linii evidențiate. La care capăt par să fie cel mai apropiate?',
+    Chromatic: 'Urmărește animația, apoi selectează paleta care corespunde cel mai bine culorilor percepute.',
+    DakinPexc: 'Selectează toate panourile în care cele două regiuni gri marcate par să aibă nuanțe diferite.',
+    Dotill: 'Privește grila în mod natural. Selectează toate punctele numerotate care par să se estompeze sau să dispară.',
+    Enigma: 'Privește relaxat în apropierea centrului fiecărui panou timp de câteva secunde. Selectează toate panourile în care ceva pare să sclipească sau să se rotească.',
+    Eyecolour: 'Privește ochiul din imagine. Ce culoare pare să aibă irisul?',
+    Footsteps: 'Urmărește fiecare animație repetitivă timp de câteva secunde. În care dintre ele barele par să meargă sacadat, cu opriri și porniri?',
+    Grids2: 'Privește fix semnul + timp de 5 secunde. Ce se întâmplă cu cercurile mici din colțuri?',
+    KineticCamouflage: 'Urmărește grila punctată timp de 3 secunde, fără să pui animația pe pauză. Ce obiect real percepi deplasându-se prin imagine și cât de clară este forma definită prin mișcare?',
+    Whiteill: 'Compară Bara A cu Bara B. Care pare mai deschisă și cu cât?',
+    CCOB: 'Compară luminozitatea generală a părții stângi cu cea a părții drepte. Deplasează indicatorul pentru a arăta care parte pare, în ansamblu, mai luminoasă.',
+};
+
+const CATEGORY_OPTION_LABELS: Record<string, Record<string, string>> = {
+    Blackhole: {
+        panel_1: 'Panoul 1', panel_2: 'Panoul 2', panel_3: 'Panoul 3', none: 'Niciunul',
+    },
+    CafeWall: {
+        left: 'La capătul din stânga', right: 'La capătul din dreapta', same: 'La fel pe toată lungimea',
+    },
+    Chromatic: {
+        A: 'Paleta A', B: 'Paleta B', C: 'Paleta C', D: 'Paleta D',
+    },
+    Enigma: {
+        panel_1: 'Panoul 1', panel_2: 'Panoul 2', panel_3: 'Panoul 3', none: 'Niciunul',
+    },
+    Footsteps: {
+        loop_1: 'Animația 1', loop_2: 'Animația 2', loop_3: 'Animația 3', none: 'Niciuna',
+    },
+    KineticCamouflage: {
+        airplane: 'Avion', car: 'Mașină', cat: 'Pisică', none: 'Niciun obiect ascuns',
+        sailboat: 'Velier', star: 'Stea', tree: 'Copac', umbrella: 'Umbrelă',
+    },
+};
+
+const OPTION_LABELS: Record<string, string> = {
+    expanding_outward: 'Centrul întunecat pare să se extindă',
+    contracting_inward: 'Centrul întunecat pare să se contracte',
+    completely_still: 'Imaginea pare plată și nemișcată',
+    completely_static: 'Inelele par complet statice',
+    spinning: 'Imaginea pare să se rotească',
+    wavy: 'Curbate sau ondulate',
+    slanted_alternating: 'Înclinate în direcții alternative',
+    slanted_same: 'Înclinate în aceeași direcție',
+    perfectly_parallel: 'Perfect drepte și paralele',
+    shimmering_rotation: 'Inelele par să sclipească sau să se rotească',
+    flashing_colors: 'Inelele luminează intermitent în culori diferite',
+    pulsing_in_out: 'Inelele par să pulseze spre interior și exterior',
+    teleporting: 'Barele dispar și reapar',
+    stepping_stuttering: 'Barele accelerează și încetinesc în trepte',
+    perfectly_constant: 'Barele alunecă uniform, cu viteză constantă',
+    oscillating_back_forth: 'Barele oscilează înainte și înapoi',
+    some_disappear: 'Unele cercuri se estompează sau dispar',
+    all_stay_visible: 'Toate cercurile rămân clar vizibile',
+    circles_change_color: 'Cercurile își schimbă culoarea',
+    slow: 'Lent',
+    medium: 'Mediu',
+    fast: 'Rapid',
+    blue_cyan: 'Albastru / cyan',
+    green_hazel: 'Verde / căprui-verzui',
+    red_amber: 'Roșu / chihlimbar',
+    pure_gray: 'Gri pur / alb-negru',
+};
+
+const SLIDER_COPY: Record<string, Pick<BackendSliderConfig, 'label' | 'leftLabel' | 'centerLabel' | 'rightLabel'>> = {
+    Blackhole: { label: 'Intensitatea mișcării' },
+    CafeWall: { label: 'Înclinarea aparentă față de axă' },
+    Grids2: { label: 'Procentul care pare să dispară simultan' },
+    Whiteill: {
+        label: 'Diferența aparentă de luminozitate',
+        leftLabel: 'Bara A pare mai luminoasă',
+        centerLabel: 'Par identice',
+        rightLabel: 'Bara B pare mai luminoasă',
+    },
+    CCOB: {
+        label: 'Diferența aparentă de luminozitate',
+        leftLabel: 'Partea stângă pare mult mai luminoasă',
+        centerLabel: 'Ambele părți par la fel de luminoase',
+        rightLabel: 'Partea dreaptă pare mult mai luminoasă',
+    },
+    KineticCamouflage: {
+        label: 'Claritatea obiectului camuflat prin mișcare',
+        leftLabel: 'Complet ascuns / imposibil de distins',
+        rightLabel: 'Recunoscut imediat și clar în mișcare',
+    },
+};
+
 export function resolveAssetUrl(url?: string | null): string | undefined {
     if (!url) return undefined;
     if (
@@ -98,17 +188,37 @@ export function resolveAssetUrl(url?: string | null): string | undefined {
     return `${API_BASE_URL}${cleanPath}`;
 }
 
-function mapOptions(list?: BackendInputOption[]): ChallengeOption[] | undefined {
+function mapOptions(
+    list?: BackendInputOption[],
+    category?: string,
+    language: Language = 'ro'
+): ChallengeOption[] | undefined {
     if (!Array.isArray(list) || list.length === 0) return undefined;
-    return list
+    const mapped = list
         .map((item) => {
             const val = item.value ?? item.id ?? '';
             return {
                 value: String(val),
-                label: item.label,
+                label:
+                    language === 'ro'
+                        ? CATEGORY_OPTION_LABELS[category ?? '']?.[String(val)] ??
+                            OPTION_LABELS[String(val)] ??
+                            (category === 'Chromatic' ? `Mostra ${String(val)}` : item.label)
+                        : item.label,
             };
         })
         .filter((opt) => opt.value.length > 0);
+
+    if (category === 'DakinPexc') {
+        return mapped
+            .map((opt) => ({
+                ...opt,
+                label: `${language === 'ro' ? 'Panoul' : 'Panel'} ${opt.value}`,
+            }))
+            .sort((a, b) => Number(a.value) - Number(b.value));
+    }
+
+    return mapped;
 }
 
 function normalizeInputType(rawType: string | undefined, category: string): ChallengeInputType {
@@ -148,7 +258,8 @@ function normalizeInputType(rawType: string | undefined, category: string): Chal
 
 export function mapBackendChallengeToDefinition(
     raw: BackendChallenge,
-    indexLabel?: { current: number; total: number }
+    indexLabel?: { current: number; total: number },
+    language: Language = 'ro'
 ): ChallengeDefinition {
     const inputCfg = raw.input_config ?? {};
     const resolvedInputType = normalizeInputType(raw.input_type ?? raw.inputType, raw.category);
@@ -158,18 +269,20 @@ export function mapBackendChallengeToDefinition(
     const mediaUrl = resolveAssetUrl(raw.media_url ?? raw.mediaUrl ?? primaryAssetUrl);
 
     const options =
-        mapOptions(inputCfg.options) ?? mapOptions(raw.options);
+        mapOptions(inputCfg.options, raw.category, language) ??
+        mapOptions(raw.options, raw.category, language);
 
     const secondaryOptions =
-        mapOptions(inputCfg.secondary_options ?? inputCfg.secondaryOptions) ??
-        mapOptions(raw.secondary_options ?? raw.secondaryOptions);
+        mapOptions(inputCfg.secondary_options ?? inputCfg.secondaryOptions, raw.category, language) ??
+        mapOptions(raw.secondary_options ?? raw.secondaryOptions, raw.category, language);
 
     const sliderRaw =
         inputCfg.slider ?? raw.slider_config ?? raw.sliderConfig;
 
+    const localizedSlider = language === 'ro' ? SLIDER_COPY[raw.category] : undefined;
     const sliderConfig = sliderRaw
         ? {
-            label: sliderRaw.label,
+            label: localizedSlider?.label ?? sliderRaw.label,
             min: Number(sliderRaw.min ?? -10),
             max: Number(sliderRaw.max ?? 10),
             step: Number(sliderRaw.step ?? 1),
@@ -177,9 +290,9 @@ export function mapBackendChallengeToDefinition(
                 sliderRaw.default ?? sliderRaw.defaultValue ?? 0
             ),
             unit: sliderRaw.unit,
-            leftLabel: sliderRaw.left_label ?? sliderRaw.leftLabel,
-            centerLabel: sliderRaw.center_label ?? sliderRaw.centerLabel,
-            rightLabel: sliderRaw.right_label ?? sliderRaw.rightLabel,
+            leftLabel: localizedSlider?.leftLabel ?? sliderRaw.left_label ?? sliderRaw.leftLabel,
+            centerLabel: localizedSlider?.centerLabel ?? sliderRaw.center_label ?? sliderRaw.centerLabel,
+            rightLabel: localizedSlider?.rightLabel ?? sliderRaw.right_label ?? sliderRaw.rightLabel,
         }
         : undefined;
 
@@ -193,9 +306,11 @@ export function mapBackendChallengeToDefinition(
             }))
             : undefined);
 
-    const promptText = raw.instruction_hint
-        ? `${raw.prompt ?? 'Analizează stimulul vizual și alege răspunsul.'} (${raw.instruction_hint})`
-        : raw.prompt ?? 'Analizează stimulul vizual și alege răspunsul.';
+    const promptText = language === 'ro'
+        ? CATEGORY_PROMPTS[raw.category]
+            ?? raw.prompt
+            ?? 'Analizează stimulul vizual și alege răspunsul.'
+        : raw.prompt ?? 'Analyze the visual stimulus and choose an answer.';
 
     return {
         id: raw.challenge_id,
@@ -204,7 +319,7 @@ export function mapBackendChallengeToDefinition(
         title:
             raw.title ??
             (indexLabel
-                ? `Verificare vizuală ${indexLabel.current} / ${indexLabel.total}`
+                ? `${language === 'ro' ? 'Verificare vizuală' : 'Visual check'} ${indexLabel.current} / ${indexLabel.total}`
                 : raw.category),
         prompt: promptText,
         inputType: resolvedInputType,
@@ -307,6 +422,7 @@ export async function startNewSession(options?: {
     totalTests?: number;
     minPassesRequired?: number;
     maxTimePerTestSec?: number;
+    language?: Language;
 }): Promise<SessionResponse> {
     const body: Record<string, any> = {};
     if (typeof options?.totalTests === 'number') body.total_tests = options.totalTests;
@@ -325,7 +441,11 @@ export async function startNewSession(options?: {
 
     if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`Pornirea sesiunii a eșuat (${response.status}): ${errorText}`);
+        throw new Error(
+            options?.language === 'en'
+                ? `Could not start the session (${response.status}): ${errorText}`
+                : `Pornirea sesiunii a eșuat (${response.status}): ${errorText}`
+        );
     }
 
     return response.json();
@@ -333,7 +453,8 @@ export async function startNewSession(options?: {
 
 export async function submitSessionAnswer(
     sessionId: string,
-    submission: ChallengeResponsePayload
+    submission: ChallengeResponsePayload,
+    language: Language = 'ro'
 ): Promise<SessionResponse> {
     const responseTimeMs = Math.max(
         0,
@@ -355,7 +476,11 @@ export async function submitSessionAnswer(
 
     if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`Trimiterea răspunsului a eșuat (${response.status}): ${errorText}`);
+        throw new Error(
+            language === 'en'
+                ? `Could not submit the response (${response.status}): ${errorText}`
+                : `Trimiterea răspunsului a eșuat (${response.status}): ${errorText}`
+        );
     }
 
     return response.json();

@@ -4,20 +4,26 @@ import { InputRenderer } from '../inputs/InputRenderer';
 import { StimulusRenderer } from '../media/StimulusRenderer';
 import { ProtectedMedia } from '../common/ProtectedMedia';
 import { useTelemetry } from '../../hooks/useTelemetry';
+import { getCopy, Language } from '../../i18n';
 
 interface ChallengeWorkspaceProps {
     challenge: ChallengeDefinition;
+    protocolNumber: number;
+    language: Language;
     onSubmit: (payload: ChallengeResponsePayload) => void;
-    onOpenAccessibilityFallback: () => void;
+    isSubmitting?: boolean;
 }
 
 export const ChallengeWorkspace: React.FC<ChallengeWorkspaceProps> = ({
                                                                           challenge,
+                                                                          protocolNumber,
+                                                                          language,
                                                                           onSubmit,
-                                                                          onOpenAccessibilityFallback,
+                                                                          isSubmitting = false,
                                                                       }) => {
     const [answer, setAnswer] = useState<any>(null);
     const { resetTimer, getTelemetry } = useTelemetry();
+    const copy = getCopy(language);
 
     // Resetăm răspunsul la schimbarea sarcinii (păstrăm null la swatch_selector până la selecția pe wheel)
     useEffect(() => {
@@ -28,7 +34,7 @@ export const ChallengeWorkspace: React.FC<ChallengeWorkspaceProps> = ({
         } else {
             setAnswer(null);
         }
-    }, [challenge]);
+    }, [challenge.id, challenge.inputType]);
 
     const handleFormSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -43,48 +49,68 @@ export const ChallengeWorkspace: React.FC<ChallengeWorkspaceProps> = ({
     };
 
     return (
-        <div className="mx-auto max-w-6xl">
+        <div className="challenge-stage mx-auto max-w-[1440px]">
             <form onSubmit={handleFormSubmit}>
-                <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-                    {/* COLOANA STÂNGĂ: Caseta albă cu întrebarea, variantele și butonul */}
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_8px_30px_-12px_rgba(15,23,42,0.08)] sm:p-7 lg:col-span-5">
+                <div className="workspace-grid">
+                    <section className={`question-card handmade-card ${challenge.inputType === 'radio_plus_slider' ? 'is-dense' : ''}`}>
                         <div>
-                            <h2 className="text-[17px] font-semibold leading-snug text-slate-900">
+                            <div className="question-kicker">
+                                <span className="hand-note">#{String(protocolNumber).padStart(2, '0')}</span>
+                            </div>
+
+                            <h2 className="question-title">
                                 {challenge.prompt}
                             </h2>
 
-                            <div className="mt-5">
+                            <div className="answer-ui mt-6">
                                 <InputRenderer
                                     challenge={challenge}
+                                    language={language}
                                     value={answer}
                                     onChange={setAnswer}
                                 />
                             </div>
                         </div>
 
-                        <div className="mt-6 space-y-2.5 border-t border-slate-100 pt-4">
+                        <div className="mt-7 space-y-3">
                             <button
                                 type="submit"
-                                className="w-full rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-[0_3px_10px_-3px_rgba(79,70,229,0.4)] transition-colors hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:bg-indigo-800"
+                                disabled={isSubmitting}
+                                className="submit-button"
                             >
-                                Trimite răspunsul
+                                {copy.submit} <span aria-hidden="true">→</span>
                             </button>
                         </div>
-                    </div>
+                    </section>
 
-                    {/* COLOANA DREAPTĂ: Complet transparentă, pe fundalul paginii */}
-                    <div className="flex flex-col items-center justify-center bg-transparent p-2 sm:p-4 lg:col-span-7">
-                        <div className="rounded-2xl p-3.5">
-                            <ProtectedMedia maxWidth={420} maxHeight={420}>
+                    <section className="visual-card">
+                        <div className="visual-card-heading">
+                            <span className="hand-note sparkle-decor">{challenge.category}</span>
+                        </div>
+
+                        <div className={`stimulus-shell ${challenge.inputType === 'multi_select_image_grid' ? 'is-panel-grid' : ''}`}>
+                            <ProtectedMedia maxWidth={540} maxHeight={540}>
                                 <StimulusRenderer
                                     challenge={challenge}
+                                    language={language}
                                     answerValue={answer}
                                     onAnswerChange={setAnswer}
                                     onMediaReady={resetTimer}
                                 />
                             </ProtectedMedia>
+
+                            {(challenge.category === 'CCOB' || challenge.category === 'Whiteill') && (
+                                <div className="font-data mt-4 flex w-full max-w-[540px] items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[#55524D]">
+                                    <span className="border-l-2 border-[#18181B] pl-2">
+                                        {challenge.category === 'Whiteill' ? copy.barA : copy.left}
+                                    </span>
+                                    <span className="border-r-2 border-[#18181B] pr-2">
+                                        {challenge.category === 'Whiteill' ? copy.barB : copy.right}
+                                    </span>
+                                </div>
+                            )}
                         </div>
-                    </div>
+                    </section>
                 </div>
             </form>
         </div>

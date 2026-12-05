@@ -19,7 +19,7 @@ export const ProtectedMedia: React.FC<ProtectedMediaProps> = ({
                 maxWidth: `${maxWidth}px`,
                 maxHeight: `${maxHeight}px`,
             }}
-            className="relative inline-flex max-w-full shrink-0 items-center justify-center overflow-hidden select-none rounded-xl border border-slate-200 bg-slate-900 shadow-inner"
+            className="protected-media relative flex w-full max-w-full shrink-0 items-center justify-center overflow-hidden select-none"
         >
             {children}
         </div>

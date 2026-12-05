@@ -62,7 +62,7 @@ export const PulsingHoleCanvas: React.FC<PulsingHoleCanvasProps> = ({ intensity 
             const baseRx = 46;
             const baseRy = 34;
             ctx.save();
-            ctx.strokeStyle = 'rgba(79, 70, 229, 0.35)';
+            ctx.strokeStyle = 'rgba(24, 24, 27, 0.35)';
             ctx.setLineDash([4, 4]);
             ctx.lineWidth = 1.5;
             ctx.beginPath();
@@ -100,16 +100,16 @@ export const PulsingHoleCanvas: React.FC<PulsingHoleCanvasProps> = ({ intensity 
     }, [intensity]);
 
     return (
-        <div className="my-3 flex flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2">
+        <div className="my-3 flex flex-col items-center justify-center overflow-hidden border border-[#D7D3CA] bg-[#F7F5F0] p-2">
             <canvas
                 ref={canvasRef}
                 width={340}
                 height={140}
                 className="block w-full max-w-[340px] rounded-md"
             />
-            <div className="mt-1.5 flex w-full max-w-[340px] items-center justify-between px-1 text-[11px] text-slate-500">
+            <div className="font-data mt-1.5 flex w-full max-w-[340px] items-center justify-between px-1 text-[10px] text-[#74716A]">
                 <span>Puls continuu (60fps)</span>
-                <span className="font-mono font-semibold text-indigo-600">
+                <span className="font-medium text-[#18181B]">
           {intensity === 0 ? 'Static (0)' : `Amplitudine: ${intensity > 0 ? `+${intensity}` : intensity}`}
         </span>
             </div>

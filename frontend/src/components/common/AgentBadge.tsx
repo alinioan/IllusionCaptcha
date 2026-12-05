@@ -10,7 +10,7 @@ interface AgentBadgeProps {
 export const AgentBadge: React.FC<AgentBadgeProps> = ({ kind, label }) => {
     if (kind === 'human') {
         return (
-            <span className="tabular-nums-ui inline-flex items-center gap-1.5 rounded-xl border border-indigo-200/90 bg-indigo-50/90 px-2.5 py-1 text-xs font-bold text-indigo-800">
+            <span className="font-data inline-flex items-center gap-1.5 border border-[#C9C5BC] bg-[#F0EEE8] px-2.5 py-1 text-xs font-medium text-[#18181B]">
         {/* Ilustrație vectorială 2D: Human */}
                 <svg
                     aria-hidden="true"
@@ -18,7 +18,7 @@ export const AgentBadge: React.FC<AgentBadgeProps> = ({ kind, label }) => {
                     height="16"
                     viewBox="0 0 24 24"
                     fill="none"
-                    className="shrink-0 text-indigo-600"
+                    className="shrink-0 text-[#18181B]"
                 >
           <circle cx="12" cy="7.5" r="4" stroke="currentColor" strokeWidth="2" />
           <path
@@ -27,15 +27,15 @@ export const AgentBadge: React.FC<AgentBadgeProps> = ({ kind, label }) => {
               strokeWidth="2"
               strokeLinecap="round"
           />
-          <circle cx="18.5" cy="6.5" r="2" fill="#0891b2" />
+          <circle cx="18.5" cy="6.5" r="2" fill="#18181B" />
         </svg>
-        <span>{label ?? 'Human'}</span>
+        <span>{label ?? 'Uman'}</span>
       </span>
         );
     }
 
     return (
-        <span className="tabular-nums-ui inline-flex items-center gap-1.5 rounded-xl border border-cyan-200/90 bg-cyan-50/90 px-2.5 py-1 text-xs font-bold text-cyan-900">
+        <span className="font-data inline-flex items-center gap-1.5 border border-[#C9C5BC] bg-[#F0EEE8] px-2.5 py-1 text-xs font-medium text-[#18181B]">
       {/* Ilustrație vectorială 2D: AI / Cip */}
             <svg
                 aria-hidden="true"
@@ -43,7 +43,7 @@ export const AgentBadge: React.FC<AgentBadgeProps> = ({ kind, label }) => {
                 height="16"
                 viewBox="0 0 24 24"
                 fill="none"
-                className="shrink-0 text-cyan-700"
+                className="shrink-0 text-[#18181B]"
             >
         <rect
             x="6.5"
@@ -60,7 +60,7 @@ export const AgentBadge: React.FC<AgentBadgeProps> = ({ kind, label }) => {
             width="4"
             height="4"
             rx="1"
-            fill="#4f46e5"
+            fill="#18181B"
         />
         <path
             d="M9 3.5V6.5M15 3.5V6.5M9 17.5V20.5M15 17.5V20.5M3.5 9H6.5M3.5 15H6.5M17.5 9H20.5M17.5 15H20.5"
