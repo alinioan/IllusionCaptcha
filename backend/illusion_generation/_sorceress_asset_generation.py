@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
+import logging
 import os
 import shutil
 import sys
@@ -20,7 +22,12 @@ import numpy as np
 import pygame
 from PIL import Image, ImageDraw, ImageFont
 
-from _chromatic_swatches import build_swatches, draw_swatches
+if __package__:
+    from ._challenge_spec import evaluation, presentation
+    from ._chromatic_swatches import build_swatches, draw_swatches, palette_distances
+else:
+    from _challenge_spec import evaluation, presentation
+    from _chromatic_swatches import build_swatches, draw_swatches, palette_distances
 
 matplotlib.use("Agg")
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -44,12 +51,17 @@ class MissingSourceImage(RuntimeError):
     """Raised when a source-backed category has no usable licensed source image."""
 
 
+class InvalidAsset(RuntimeError):
+    """Raised when the rendered stimulus fails its generation checks."""
+
+
 @dataclass(frozen=True)
 class GeneratedAsset:
     category: str
     assets: tuple[dict, ...]
     generation: dict
     evaluation: dict
+    presentation: dict
 
 
 def derive_seed(secret: bytes, session_id: str, index: int, category: str) -> int:
@@ -67,6 +79,7 @@ def _rgb(rng: np.random.Generator, lo: int, hi: int) -> tuple[int, int, int]:
 
 def _save_png(image: Image.Image, path: Path) -> None:
     clean = image.copy()
+    clean.info.clear()
     clean.save(path, "PNG", optimize=False, compress_level=9)
 
 
@@ -110,6 +123,7 @@ def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[
 
     usable = []
     extensions = {".png", ".jpg", ".jpeg"}
+    minimum_size = 480 if category == "Chromatic" else 400
     for path in sorted(category_dir.iterdir()):
         if path.suffix.lower() not in extensions:
             continue
@@ -118,7 +132,7 @@ def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[
             continue
         try:
             with Image.open(path) as image:
-                if image.width < 400 or image.height < 400:
+                if image.width < minimum_size or image.height < minimum_size:
                     continue
                 image.verify()
         except Exception:
@@ -163,7 +177,7 @@ def _copy_source(src: Path, work: Path, resize_to: tuple[int, int] | None = None
 
 
 def _dakin_panel(rng: np.random.Generator, work: Path, panel_index: int,
-                 bg_color: int, control: bool) -> tuple[Path, dict]:
+                 bg_color: int, control: bool) -> tuple[Image.Image, dict]:
     name = f"dakin_{panel_index}"
     black = _rgb(rng, 0, 40)
     white = _rgb(rng, 215, 256)
@@ -171,18 +185,22 @@ def _dakin_panel(rng: np.random.Generator, work: Path, panel_index: int,
     sc.dakinPex(name, dimension=dimension, black=black, white=white, bg_color=bg_color)
     panel = work / f"{name}.png"
     image = Image.open(panel).convert("RGB")
+    left = (8, 8, 68, 68)
+    right = (88, 8, 148, 68)
+    delta = int(rng.integers(10, 21)) if control else 0
     if control:
-        pixels = np.asarray(image).copy()
-        # The Sorceress target region is inside the upper-left 75x75 cell.
-        delta = int(rng.integers(10, 21))
-        region = pixels[:75, :75]
-        altered = np.clip(region.astype(np.int16) + delta, 0, 255).astype(np.uint8)
-        pixels[:75, :75] = altered
-        image = Image.fromarray(pixels, "RGB")
+        image.paste((bg_color + delta,) * 3, left)
+    if image.crop(left).getextrema() != ((bg_color + delta,) * 2,) * 3 or (
+        image.crop(right).getextrema() != ((bg_color,) * 2,) * 3
+    ):
+        raise InvalidAsset("Dakin target pixels do not match the panel's gray values")
+    draw = ImageDraw.Draw(image)
+    draw.text((10, 81), "Left", fill="black", stroke_width=1, stroke_fill="white")
+    draw.text((90, 81), "Right", fill="black", stroke_width=1, stroke_fill="white")
     image = image.resize((320, 320), Image.Resampling.NEAREST)
-    return panel, {"dimension": dimension, "bg_color": bg_color,
+    return image, {"dimension": dimension, "bg_color": bg_color,
                    "black": black, "white": white, "control": control,
-                   "render": image}
+                   "target_delta": delta}
 
 
 def _ccob_profile(rng: np.random.Generator) -> tuple[Image.Image, dict]:
@@ -211,9 +229,7 @@ def _ccob_profile(rng: np.random.Generator) -> tuple[Image.Image, dict]:
 
 def _render_footsteps(rng: np.random.Generator) -> tuple[Image.Image, list[Image.Image], dict]:
     speed = int(rng.integers(1, 4))
-    canvas_width = int(rng.integers(440, 561))
-    while canvas_width % speed:
-        canvas_width -= 1
+    canvas_width = speed * int(rng.integers((440 + speed - 1) // speed, 560 // speed + 1))
     canvas_height = int(rng.integers(360, 441))
     strip_width = int(rng.integers(8, 17))
     block_width = int(rng.integers(36, 57))
@@ -251,7 +267,8 @@ def _render_footsteps(rng: np.random.Generator) -> tuple[Image.Image, list[Image
         raise RuntimeError("Sorceress Footsteps produced no captured frames")
     params = {"speed": speed, "strip_width": strip_width, "block_width": block_width,
               "block_height": block_height, "y_yellow": y_yellow, "y_blue": y_blue,
-              "canvas_height": canvas_height, "canvas_width": canvas_width}
+              "canvas_height": canvas_height, "canvas_width": canvas_width,
+              "expected_option": ["stepping_stuttering", "oscillating_back_forth"]}
     return frames[0], frames, params
 
 
@@ -268,6 +285,7 @@ def _render_category(
         image = Image.open(work / "blackhole.png").convert("RGB")
         image, transforms = _mirror_rotate(image, rng)
         args.update(transforms)
+        args["expected_option"] = ["expanding_outward", "contracting_inward"]
         return image, args, "PNG"
 
     if category == "CafeWall":
@@ -281,7 +299,8 @@ def _render_category(
         image = image.crop((left, top, left + side, top + side)).resize((800, 800), Image.Resampling.NEAREST)
         image, transforms = _mirror_rotate(image, rng)
         args = {"dimension": dimension, "brickcolor": brick, "bgcolor": bgcolor,
-                "crop": [left, top, side, side], **transforms}
+                "crop": [left, top, side, side], "apparent_tilt_pattern": "alternating_wedge",
+                **transforms}
         return image, args, "PNG"
 
     if source_choice is not None:
@@ -304,17 +323,14 @@ def _render_category(
         return frames, args, "GIF"
 
     if category == "DakinPexc":
-        control_count = int(rng.integers(0, 2))
-        control_positions = set(rng.choice(4, size=control_count, replace=False).tolist()) if control_count else set()
-        if not control_positions:
-            control_positions = {3}
+        control_positions = {int(rng.integers(4))} if rng.integers(0, 2) else set()
         panels = []
         panel_args = []
         for i in range(4):
             bg = int(rng.integers(90, 171))
             panel, meta = _dakin_panel(rng, work, i, bg, i in control_positions)
-            panels.append(meta["render"])
-            panel_args.append({"panel": i + 1, **{k: v for k, v in meta.items() if k != "render"}})
+            panels.append(panel)
+            panel_args.append({"panel": i + 1, **meta})
         grid = Image.new("RGB", (720, 720), (248, 248, 246))
         positions = [(30, 30), (370, 30), (30, 370), (370, 370)]
         order = list(range(4)); rng.shuffle(order)
@@ -326,16 +342,12 @@ def _render_category(
         for destination, source_index in zip(positions, order):
             grid.paste(panels[source_index], destination)
             label_x = destination[0] + 12
-            label_y = destination[1] + 12
+            label_y = destination[1] - 22
             label = f"Panel {source_index + 1}"
             draw.text((label_x + 2, label_y + 2), label, font=font, fill=(0, 0, 0))
             draw.text((label_x, label_y), label, font=font, fill=(255, 255, 255))
         illusion = [i + 1 for i in range(4) if i not in control_positions]
-        control = [i + 1 for i in range(4) if i in control_positions]
-        if not control:
-            control_count = 1
-            control.add(4)
-            illusion = [i for i in range(1, 5) if i != 4]
+        control = [i + 1 for i in sorted(control_positions)]
         args = {"panel_positions": order, "illusion_panels": illusion,
                 "control_panels": sorted(control), "panels": panel_args}
         return grid, args, "PNG"
@@ -345,24 +357,20 @@ def _render_category(
         hfreq = int(rng.integers(8, 15)); wfreq = int(rng.integers(8, 15))
         dot = _rgb(rng, 215, 256)
         line = tuple(max(0, int(v * .25)) for v in dot)
-        sc.dotill((h, w), hlinefreq=hfreq, wlinefreq=wfreq, dotcolor=dot,
-                  dotradius=int(rng.integers(3, 7)), horizontalcolor=line,
-                  verticalcolor=line, horizontalthickness=int(rng.integers(3, 6)),
-                  verticalthickness=int(rng.integers(3, 6)))
+        args = {"dimension": [h, w], "hlinefreq": hfreq, "wlinefreq": wfreq, "dotcolor": dot,
+                "dotradius": int(rng.integers(3, 7)), "horizontalcolor": line, "verticalcolor": line,
+                "horizontalthickness": int(rng.integers(3, 6)), "verticalthickness": int(rng.integers(3, 6))}
+        sc.dotill(**args)
         image = Image.open(work / "BGRoutput.png").convert("RGB")
         draw = ImageDraw.Draw(image)
-        cols = list(range(1, wfreq)); rng.shuffle(cols)
-        rows = list(range(1, hfreq)); rng.shuffle(rows)
+        intersections = [(col, row) for col in range(1, hfreq) for row in range(1, wfreq)]
+        rng.shuffle(intersections)
         zones = []
-        for number in range(1, 10):
-            col = cols[(number - 1) % len(cols)]
-            row = rows[(number - 1) % len(rows)]
+        for number, (col, row) in enumerate(intersections[:9], 1):
             x = int(col * w / hfreq); y = int(row * h / wfreq)
             zones.append({"number": number, "x": x, "y": y})
-            draw.ellipse((x - 8, y - 8, x + 8, y + 8), fill=(210, 210, 210), outline=(105, 105, 105), width=1)
-            draw.text((x - 3, y - 6), str(number), fill=(65, 65, 65))
-        args = {"dimension": [h, w], "hlinefreq": hfreq, "wlinefreq": wfreq,
-                "dotcolor": dot, "zone_positions": zones}
+            draw.text((x + 8, y - 13), str(number), fill="white", stroke_width=1, stroke_fill="black")
+        args["zone_positions"] = zones
         return image, args, "PNG"
 
     if category == "Enigma":
@@ -374,6 +382,8 @@ def _render_category(
                   circle1=tuple(bgr), circle2=tuple(bgr), centercircle=_rgb(rng, 0, 256),
                   outputname="enigma", gif=False)
         image = Image.open(work / "enigma.png").convert("RGB")
+        x, y = image.width // 2, image.height // 2
+        ImageDraw.Draw(image).ellipse((x - 3, y - 3, x + 3, y + 3), fill="red")
         image, transforms = _mirror_rotate(image, rng)
         args = {"dimension": dimension, "linecolors": line, "bgcolor": bg,
                 "circle1": tuple(bgr), "circle2": tuple(bgr), "expected_option": ["shimmering_rotation", "pulsing_in_out"],
@@ -383,20 +393,25 @@ def _render_category(
     if category == "Eyecolour":
         copied = _copy_source(src, work)
         sidecar = src.with_suffix(".json")
-        import json
         roi = json.loads(sidecar.read_text())["iris"]
         alpha = float(rng.uniform(.65, .90)); beta = float(rng.uniform(.20, .40)); M = int(rng.integers(15, 36))
-        luminance = float(rng.uniform(.6, 1.01)); saturation = float(rng.uniform(.6, 1.01))
+        luminance = float(rng.uniform(.6, 1.0)); saturation = float(rng.uniform(.6, 1.0))
         colors_by_hue = rng.choice(("blue_cyan", "green_hazel", "red_amber"))
-        bgr = {"blue_cyan": (255, 80, 20), "green_hazel": (20, 170, 80), "red_amber": (20, 60, 220)}[colors_by_hue]
+        bgr = {"blue_cyan": (20, 80, 255), "green_hazel": (160, 25, 205), "red_amber": (255, 140, 20)}[colors_by_hue]
         with patch.object(cv2, "selectROI", return_value=(roi["x"], roi["y"], roi["w"], roi["h"])):
             sc.eyecolour(str(copied), alpha=alpha, beta=beta, M=M,
                          luminance=min(luminance, 1.0), saturation=min(saturation, 1.0), colors=bgr)
         image = Image.open(work / f"{copied.stem}.png").convert("RGB")
+        box = (roi["x"], roi["y"], roi["x"] + roi["w"], roi["y"] + roi["h"])
+        if not (0 <= box[0] < box[2] <= image.width and 0 <= box[1] < box[3] <= image.height):
+            raise InvalidAsset("Eyecolour iris lies outside the image")
+        iris = image.crop(box)
+        if (np.ptp(np.asarray(iris), axis=2) <= 3).mean() < 0.95:
+            image.paste(iris.convert("L").convert("RGB"), box)
         image, transforms = _mirror_rotate(image, rng)
         args = {"alpha": alpha, "beta": beta, "M": M, "luminance": luminance,
                 "saturation": saturation, "colors": bgr, "source_image": source_meta,
-                "induced_option": colors_by_hue, **transforms}
+                "iris_roi": roi, "induced_option": colors_by_hue, **transforms}
         return image, args, "PNG"
 
     if category == "Footsteps":
@@ -431,7 +446,9 @@ def _render_category(
             a_dark = True
         draw.text((85, 70), labels[0], fill=(255, 255, 255), stroke_width=1, stroke_fill=(0, 0, 0))
         draw.text((405, 70), labels[1], fill=(255, 255, 255), stroke_width=1, stroke_fill=(0, 0, 0))
-        predicted = "-" if labels[0] == "A" and a_dark else "+" if labels[1] == "B" else "-"
+        predicted = "-" if a_dark else "+"
+        if any(image.getpixel(point) != (gray,) * 3 for point in ((160, 200), (480, 180))):
+            raise InvalidAsset("Whiteill target bars do not share the specified gray")
         args = {"dimension": dimension, "bgrec1": gray, "bar_a_on_dark": a_dark,
                 "illusion_predicted_side": predicted}
         return image, args, "PNG"
@@ -444,40 +461,34 @@ def _render_category(
     raise ValueError(f"unknown category: {category}")
 
 
-def _evaluation(category: str, args: dict) -> dict:
-    if category == "CafeWall":
-        return {"pass_rules": {"option_in": ["slanted_alternating", "slanted_same", "wavy"], "slider_abs_gte": 2},
-                "fail_rules": {"option_in": ["perfectly_parallel"], "slider_abs_lte": 1}}
-    if category == "Blackhole":
-        return {"pass_rules": {"option_in": ["expanding_outward", "contracting_inward"], "slider_gte": 2},
-                "fail_rules": {"option_in": ["completely_still"], "slider_lte": 1}}
-    if category == "Chromatic":
-        roles = args["answer_space"]["swatch_roles"]
-        adapted = [letter for letter, swatch in roles.items() if swatch["role"] == "adapted"]
-        incorrect = [letter for letter in roles if letter not in adapted]
-        return {"pass_rules": {"swatch_in": adapted}, "fail_rules": {"swatch_in": incorrect}}
-    if category == "DakinPexc":
-        return {"pass_rules": {"panel_count_gte": 2}, "fail_rules": {"option_in": ["none"]}}
-    if category == "Dotill":
-        return {"pass_rules": {"empty_click_count_gte": 2}, "fail_rules": {"option_in": ["none"]}}
-    if category == "Enigma":
-        return {"pass_rules": {"option_in": ["shimmering_rotation", "pulsing_in_out"]},
-                "fail_rules": {"option_in": ["completely_static"]}}
-    if category == "Eyecolour":
-        return {"pass_rules": {"option_in": [args["induced_option"]]}, "fail_rules": {"option_in": ["pure_gray"]}}
-    if category == "Footsteps":
-        return {"pass_rules": {"option_in": ["stepping_stuttering", "oscillating_back_forth"]},
-                "fail_rules": {"option_in": ["perfectly_constant"]}}
-    if category == "Grids2":
-        return {"pass_rules": {"option_in": ["some_disappear"], "slider_gte": 10},
-                "fail_rules": {"option_in": ["all_stay_visible"], "slider_lte": 0}}
-    if category == "Whiteill":
-        return {"pass_rules": {"slider_side": args["illusion_predicted_side"], "slider_abs_gte": 1},
-                "fail_rules": {"slider_abs_lte": 0}}
-    if category == "CCOB":
-        return {"pass_rules": {"slider_side": args["predicted_brighter_side"], "slider_abs_gte": 1},
-                "fail_rules": {"slider_abs_lte": 0}}
-    raise ValueError(category)
+def _validate_media(category: str, args: dict, path: Path) -> None:
+    if category == "Footsteps" and args["canvas_width"] % args["speed"]:
+        raise InvalidAsset("Footsteps canvas width must be a multiple of the speed")
+    if category == "CafeWall" and not min(args["brickcolor"]) > 128 > max(args["bgcolor"]):
+        raise InvalidAsset("CafeWall mortar must be between the light and dark tiles")
+    with Image.open(path) as image:
+        expected_format = "GIF" if path.suffix == ".gif" else "PNG"
+        if image.format != expected_format or image.getexif() or "comment" in image.info:
+            raise InvalidAsset("Unexpected media format or metadata")
+        if expected_format == "GIF" and (image.n_frames < 2 or image.info.get("loop") != 0):
+            raise InvalidAsset("Animated media must have multiple frames and loop")
+        if category == "Chromatic":
+            roles = args["answer_space"]["swatch_roles"]
+            distances = palette_distances([roles[letter]["rgb"] for letter in "ABCD"])
+            if (distances[np.triu_indices(4, 1)] < 10).any():
+                raise InvalidAsset("Chromatic palettes must have a mean CIEDE2000 distance of at least 10")
+            for index in range(image.n_frames):
+                image.seek(index)
+                frame = image.convert("RGB")
+                for column, letter in enumerate("ABCD"):
+                    for chip, color in enumerate(roles[letter]["rgb"]):
+                        x = column * 160 + chip * 40 + 40
+                        if frame.getpixel((x, frame.height - 35)) != tuple(color):
+                            raise InvalidAsset("Rendered Chromatic palettes differ from the manifest")
+        else:
+            for index in range(image.n_frames):
+                image.seek(index)
+                image.load()
 
 
 def generate_asset(category: str, secret: bytes, session_id: str, index: int,
@@ -486,7 +497,8 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
     category = category if category in CATEGORIES else CATEGORY_NAMES.get(category, category)
     seed = derive_seed(secret, session_id, index, category)
     rng = np.random.default_rng(seed)
-    out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = Path(out_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
     source_choice = None
     if category in SOURCE_CATEGORIES:
         if source_choices is None:
@@ -496,32 +508,66 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
         if source_choice is None:
             raise MissingSourceImage(f"{category} source folder has no usable images")
 
-    with TemporaryDirectory() as workdir:
-        work = Path(workdir)
-        old_cwd = Path.cwd(); os.chdir(work)
+    for attempt in range(1, 4):
         try:
-            rendered, args, media_type = _render_category(category, rng, work, source_choice)
-        finally:
-            os.chdir(old_cwd)
+            with TemporaryDirectory() as workdir:
+                work = Path(workdir)
+                old_cwd = Path.cwd()
+                os.chdir(work)
+                try:
+                    rendered, args, media_type = _render_category(category, rng, work, source_choice)
+                finally:
+                    os.chdir(old_cwd)
 
-        asset_id = _opaque_id(seed, session_id, index, category)
-        assets = []
-        if media_type == "GIF":
-            path = out_dir / f"{asset_id}.gif"
-            duration_ms = args["Gifduration"] * 1000 if category == "Chromatic" else 33
-            _save_gif(rendered, path, duration_ms)
-            assets.append({"id": "img_1", "url": f"/assets/{path.name}", "label": None})
-        else:
-            path = out_dir / f"{asset_id}.png"
-            _save_png(rendered, path)
-            assets.append({"id": "img_1", "url": f"/assets/{path.name}", "label": None})
+                asset_id = _opaque_id(seed, session_id, index, category)
+                path = work / f"{asset_id}.{media_type.lower()}"
+                if media_type == "GIF":
+                    duration_ms = args["Gifduration"] * 1000 if category == "Chromatic" else 33
+                    _save_gif(rendered, path, duration_ms)
+                else:
+                    _save_png(rendered, path)
+                outputs = [(path, None)]
+                if category == "Chromatic":
+                    reference_id = _opaque_id(seed, session_id, index, f"{category}:reference")
+                    reference = work / f"{reference_id}.png"
+                    _save_png(rendered[-1].convert("RGB"), reference)
+                    outputs.append((reference, "Swatch reference"))
+                for output, _ in outputs:
+                    _validate_media(category, args, output)
 
-    generation = {"sorceress": {"version": "1.8.8", "function": category.lower(), "args": args},
-                  "seed_ref": f"hmac:{session_id}:{index}",
-                  "transforms": {k: v for k, v in args.items() if k in ("mirror_x", "rotate_deg")},
-                  "answer_space": args.get("answer_space", {}),
-                  "validation": {"passed": True, "attempts": 1}}
-    return GeneratedAsset(category, tuple(assets), generation, _evaluation(category, args))
+                rules = evaluation(category, args)
+                ui = presentation(category, args, rng)
+                assets = []
+                for output, label in outputs:
+                    shutil.copyfile(output, out_dir / output.name)
+                    assets.append({"id": f"img_{len(assets) + 1}", "url": f"/assets/{output.name}", "label": label})
+            break
+        except InvalidAsset as exc:
+            logging.getLogger(__name__).warning("%s validation attempt %s failed: %s", category, attempt, exc)
+            if attempt == 3:
+                raise
+
+    answer_space = dict(args.get("answer_space", {}))
+    if "options" in ui["input_config"]:
+        answer_space["option_order"] = [option["id"] for option in ui["input_config"]["options"]]
+    answer_space.update({key: args[key] for key in ("panel_positions", "illusion_panels", "control_panels",
+                                                   "zone_positions", "fixation_xy", "expected_option",
+                                                   "apparent_tilt_pattern", "induced_option",
+                                                   "predicted_brighter_side", "illusion_predicted_side")
+                         if key in args})
+    generation = {"seed_ref": f"hmac:{session_id}:{index}",
+                  "transforms": {k: v for k, v in args.items() if k in ("mirror_x", "rotate_deg", "crop")},
+                  "answer_space": answer_space,
+                  "validation": {"passed": True, "attempts": attempt}}
+    if category == "CCOB":
+        generation["renderer"] = {"function": "cornsweet_profile", "args": args}
+    else:
+        functions = {"CafeWall": "cafeWall", "DakinPexc": "dakinPex"}
+        generation["sorceress"] = {"version": "1.8.8", "function": functions.get(category, category.lower()),
+                                   "args": args}
+    if source_choice is not None:
+        generation["source_image"] = source_choice[1]
+    return GeneratedAsset(category, tuple(assets), generation, rules, ui)
 
 
 def build_manifest(category_count: dict[str, int] | None, secret: bytes, session_id: str,
@@ -548,12 +594,13 @@ def build_manifest(category_count: dict[str, int] | None, secret: bytes, session
                     raise
                 index += 1
                 continue
-            challenge_id = _opaque_id(generated.generation["sorceress"].get("args", {}).get("seed", index),
+            challenge_id = _opaque_id(derive_seed(secret, session_id, index, f"{public_category}:challenge"),
                                       session_id, index, public_category)
             entries.append({"challenge_id": challenge_id,
                             "category": public_category,
                             "media_type": "animated" if generated.assets[0]["url"].endswith((".gif", ".mp4")) else "single_image",
                             "assets": list(generated.assets),
+                            **generated.presentation,
                             "generation": generated.generation,
                             "evaluation": generated.evaluation})
             index += 1

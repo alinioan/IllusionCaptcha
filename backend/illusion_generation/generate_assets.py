@@ -7,6 +7,7 @@ import argparse
 import json
 import secrets
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from _sorceress_asset_generation import CATEGORIES, build_manifest
 
@@ -38,8 +39,17 @@ def main() -> None:
                               source_dir=args.source_dir,
                               allow_missing_sources=args.allow_missing_sources)
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
-    args.manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"session_id": session_id, "manifest": str(args.manifest.resolve()), "assets": len(manifest["challenges"])}))
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.manifest.parent, delete=False) as output:
+        staged = Path(output.name)
+        try:
+            json.dump(manifest, output, indent=2)
+            output.write("\n")
+            output.close()
+            staged.replace(args.manifest)
+        finally:
+            staged.unlink(missing_ok=True)
+    print(json.dumps({"session_id": session_id, "manifest": str(args.manifest.resolve()),
+                      "assets": sum(len(challenge["assets"]) for challenge in manifest["challenges"])}))
 
 
 if __name__ == "__main__":

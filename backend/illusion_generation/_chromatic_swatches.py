@@ -3,6 +3,7 @@
 from itertools import combinations
 
 import numpy as np
+from colour import delta_E
 from PIL import Image, ImageCms, ImageDraw, ImageEnhance
 
 
@@ -14,6 +15,12 @@ def _lab_colors(colors: list[tuple[int, int, int]]) -> np.ndarray:
     values = np.array([lab.getpixel((x, 0)) for x in range(len(colors))], dtype=float)
     values[:, 0] *= 100 / 255
     return values
+
+
+def palette_distances(palettes: list[list[tuple[int, int, int]]]) -> np.ndarray:
+    lab = _lab_colors([color for palette in palettes for color in palette]).reshape(-1, 3, 3)
+    lab[:, :, 1:] -= 128
+    return delta_E(lab[:, None], lab[None, :], method="CIE 2000").mean(axis=-1)
 
 
 def _dominant_colors(source: Image.Image) -> list[tuple[int, int, int]]:
@@ -57,21 +64,21 @@ def build_swatches(source: Image.Image, rng: np.random.Generator) -> dict:
     positions = ((0, 0), (1, 0), (2, 0))
     desaturated = ImageEnhance.Color(original).enhance(0.35)
     dulled = [desaturated.getpixel(position) for position in positions]
-    raw_lab, dull_lab = _lab_colors(raw + dulled).reshape(2, 3, 3)
-    if np.linalg.norm(raw_lab - dull_lab, axis=1).mean() < 10:
-        # Low-chroma sources also need a visible change in lightness.
-        gray = 52 if raw_lab[:, 0].mean() >= 50 else 202
-        neutral = Image.new("RGB", original.size, (gray,) * 3)
-        desaturated = Image.blend(desaturated, neutral, 0.55)
-        dulled = [desaturated.getpixel(position) for position in positions]
+    if palette_distances([raw, dulled])[0, 1] < 10:
+        # Preserve the remaining chroma and adjust lightness only as much as needed.
+        neutral = Image.new("RGB", original.size, "white" if _lab_colors(raw)[:, 0].mean() < 85 else "black")
+        for amount in (0.12, 0.24, 0.38, 0.55):
+            adjusted = Image.blend(desaturated, neutral, amount)
+            dulled = [adjusted.getpixel(position) for position in positions]
+            if palette_distances([raw, dulled])[0, 1] >= 10:
+                break
 
     palettes = [raw, dulled]
     for tint in ((234, 103, 37), (38, 124, 234), (194, 43, 175), (50, 180, 72)):
         tinted = Image.blend(original, Image.new("RGB", original.size, tint), 0.65)
         palettes.append([tinted.getpixel(position) for position in positions])
 
-    lab = _lab_colors([color for palette in palettes for color in palette]).reshape(-1, 3, 3)
-    distances = np.linalg.norm(lab[:, None] - lab[None, :], axis=-1).mean(axis=-1)
+    distances = palette_distances(palettes)
     # Select the pair whose closest match to another option is still far apart.
     first, second = max(combinations(range(2, len(palettes)), 2),
                         key=lambda pair: min(distances[0, pair[0]], distances[1, pair[0]],
