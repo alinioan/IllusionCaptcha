@@ -1,48 +1,93 @@
 {
-  "session_id": "73172c131439918e8113f8a9405e28cd",
+  "session_id": "44ca3c8eaea103e0c60c7f3ec29f64cd",
   "challenges": [
     {
-      "challenge_id": "29f63466e9be212fa875f0b7",
+      "challenge_id": "eadbcf9347b8ca33770e25d6",
       "category": "Blackhole",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/78f144a1b84a69d3936220b0.png",
+          "url": "/assets/d7e3d0fb19dc1f8cfea56e2a.png",
           "label": null
         }
       ],
+      "prompt": "Stare at the center for 3 seconds. What movement do you sense, and how strong is it?",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "radio_plus_slider",
+      "input_config": {
+        "options": [
+          {
+            "id": "completely_still",
+            "label": "It looks flat and still"
+          },
+          {
+            "id": "expanding_outward",
+            "label": "The dark center expands"
+          },
+          {
+            "id": "spinning",
+            "label": "It rotates"
+          },
+          {
+            "id": "contracting_inward",
+            "label": "The dark center shrinks"
+          }
+        ],
+        "slider": {
+          "label": "Strength of motion",
+          "min": 0,
+          "max": 10,
+          "step": 1,
+          "default": 0
+        }
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:0",
+        "transforms": {
+          "mirror_x": true,
+          "rotate_deg": 270
+        },
+        "answer_space": {
+          "option_order": [
+            "completely_still",
+            "expanding_outward",
+            "spinning",
+            "contracting_inward"
+          ],
+          "expected_option": [
+            "expanding_outward",
+            "contracting_inward"
+          ]
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "blackhole",
           "args": {
             "outputname": "blackhole",
             "dimensions": [
-              662,
-              819
+              609,
+              694
             ],
-            "circle_size": 8,
-            "frequency": 5,
-            "shape": "rectangle",
+            "circle_size": 11,
+            "frequency": 3,
+            "shape": "circle",
             "circle_color": [
-              24,
-              30,
-              18
+              28,
+              35,
+              27
             ],
             "mirror_x": true,
-            "rotate_deg": 0
+            "rotate_deg": 270,
+            "expected_option": [
+              "expanding_outward",
+              "contracting_inward"
+            ]
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:0",
-        "transforms": {
-          "mirror_x": true,
-          "rotate_deg": 0
-        },
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
@@ -51,62 +96,114 @@
             "expanding_outward",
             "contracting_inward"
           ],
-          "slider_gte": 2
+          "slider_gte": 2,
+          "slider_lte": 10
         },
         "fail_rules": {
-          "option_in": [
-            "completely_still"
-          ],
-          "slider_lte": 1
+          "any": [
+            {
+              "option_in": [
+                "completely_still"
+              ]
+            },
+            {
+              "slider_lte": 1
+            }
+          ]
         }
       }
     },
     {
-      "challenge_id": "25f9873016f7e8c483a54427",
+      "challenge_id": "e8f40f11fd14f0e94e734004",
       "category": "CafeWall",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/a593a502c5d50ce13c8799f7.png",
+          "url": "/assets/6495a98adf0492b9cef502fe.png",
           "label": null
         }
       ],
-      "generation": {
-        "sorceress": {
-          "version": "1.8.8",
-          "function": "cafewall",
-          "args": {
-            "dimension": 913,
-            "brickcolor": [
-              216,
-              213,
-              230
-            ],
-            "bgcolor": [
-              7,
-              32,
-              4
-            ],
-            "crop": [
-              23,
-              152,
-              729,
-              729
-            ],
-            "mirror_x": false,
-            "rotate_deg": 90
+      "prompt": "Look at the horizontal mortar lines. How do they appear, and how tilted is the middle line?",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "radio_plus_slider",
+      "input_config": {
+        "options": [
+          {
+            "id": "slanted_alternating",
+            "label": "Slanted in alternating directions"
+          },
+          {
+            "id": "perfectly_parallel",
+            "label": "Perfectly straight and parallel"
+          },
+          {
+            "id": "slanted_same",
+            "label": "Tilted in the same direction"
+          },
+          {
+            "id": "wavy",
+            "label": "Curved or wavy"
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:1",
+        ],
+        "slider": {
+          "label": "Apparent tilt from the axis (degrees)",
+          "min": -15,
+          "max": 15,
+          "step": 1,
+          "default": 0
+        }
+      },
+      "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:1",
         "transforms": {
+          "crop": [
+            282,
+            274,
+            634,
+            634
+          ],
           "mirror_x": false,
-          "rotate_deg": 90
+          "rotate_deg": 180
         },
-        "answer_space": {},
+        "answer_space": {
+          "option_order": [
+            "slanted_alternating",
+            "perfectly_parallel",
+            "slanted_same",
+            "wavy"
+          ],
+          "apparent_tilt_pattern": "alternating_wedge"
+        },
         "validation": {
           "passed": true,
           "attempts": 1
+        },
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "cafeWall",
+          "args": {
+            "dimension": 1175,
+            "brickcolor": [
+              245,
+              251,
+              201
+            ],
+            "bgcolor": [
+              28,
+              10,
+              64
+            ],
+            "crop": [
+              282,
+              274,
+              634,
+              634
+            ],
+            "apparent_tilt_pattern": "alternating_wedge",
+            "mirror_x": false,
+            "rotate_deg": 180
+          }
         }
       },
       "evaluation": {
@@ -116,28 +213,159 @@
             "slanted_same",
             "wavy"
           ],
-          "slider_abs_gte": 2
+          "slider_abs_gte": 2,
+          "slider_abs_lte": 15
         },
         "fail_rules": {
-          "option_in": [
-            "perfectly_parallel"
-          ],
-          "slider_abs_lte": 1
+          "any": [
+            {
+              "option_in": [
+                "perfectly_parallel"
+              ]
+            },
+            {
+              "slider_abs_lte": 1
+            }
+          ]
         }
       }
     },
     {
-      "challenge_id": "6bb25607c2e7851d8ea54b6c",
+      "challenge_id": "ae75fdaf7883001e2b8ce0a2",
       "category": "Chromatic",
       "media_type": "animated",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/037e30ad7229155d0f08be67.gif",
+          "url": "/assets/83b9fdb028d8d6c02dfa5d68.gif",
           "label": null
+        },
+        {
+          "id": "img_2",
+          "url": "/assets/5320f7f48d85460ef3c0e8ba.png",
+          "label": "Swatch reference"
         }
       ],
+      "prompt": "Watch the animation, then select the palette that best matches the colors you perceived.",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "swatch_selector",
+      "input_config": {
+        "options": [
+          {
+            "id": "A",
+            "label": "Palette A"
+          },
+          {
+            "id": "B",
+            "label": "Palette B"
+          },
+          {
+            "id": "C",
+            "label": "Palette C"
+          },
+          {
+            "id": "D",
+            "label": "Palette D"
+          }
+        ]
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:2",
+        "transforms": {},
+        "answer_space": {
+          "swatch_roles": {
+            "A": {
+              "role": "distractor",
+              "rgb": [
+                [
+                  154,
+                  96,
+                  73
+                ],
+                [
+                  197,
+                  114,
+                  53
+                ],
+                [
+                  161,
+                  84,
+                  36
+                ]
+              ]
+            },
+            "B": {
+              "role": "raw",
+              "rgb": [
+                [
+                  8,
+                  85,
+                  141
+                ],
+                [
+                  129,
+                  136,
+                  85
+                ],
+                [
+                  27,
+                  49,
+                  36
+                ]
+              ]
+            },
+            "C": {
+              "role": "adapted",
+              "rgb": [
+                [
+                  71,
+                  94,
+                  112
+                ],
+                [
+                  143,
+                  145,
+                  129
+                ],
+                [
+                  62,
+                  68,
+                  64
+                ]
+              ]
+            },
+            "D": {
+              "role": "distractor",
+              "rgb": [
+                [
+                  128,
+                  57,
+                  163
+                ],
+                [
+                  171,
+                  75,
+                  143
+                ],
+                [
+                  135,
+                  45,
+                  126
+                ]
+              ]
+            }
+          },
+          "option_order": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "chromatic",
@@ -206,19 +434,19 @@
                   "role": "adapted",
                   "rgb": [
                     [
-                      47,
-                      73,
-                      93
-                    ],
-                    [
-                      128,
-                      130,
+                      71,
+                      94,
                       112
                     ],
                     [
-                      36,
-                      43,
-                      39
+                      143,
+                      145,
+                      129
+                    ],
+                    [
+                      62,
+                      68,
+                      64
                     ]
                   ]
                 },
@@ -246,378 +474,4187 @@
             }
           }
         },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:2",
-        "transforms": {},
-        "answer_space": {
-          "swatch_roles": {
-            "A": {
-              "role": "distractor",
-              "rgb": [
-                [
-                  154,
-                  96,
-                  73
-                ],
-                [
-                  197,
-                  114,
-                  53
-                ],
-                [
-                  161,
-                  84,
-                  36
-                ]
-              ]
-            },
-            "B": {
-              "role": "raw",
-              "rgb": [
-                [
-                  8,
-                  85,
-                  141
-                ],
-                [
-                  129,
-                  136,
-                  85
-                ],
-                [
-                  27,
-                  49,
-                  36
-                ]
-              ]
-            },
-            "C": {
-              "role": "adapted",
-              "rgb": [
-                [
-                  47,
-                  73,
-                  93
-                ],
-                [
-                  128,
-                  130,
-                  112
-                ],
-                [
-                  36,
-                  43,
-                  39
-                ]
-              ]
-            },
-            "D": {
-              "role": "distractor",
-              "rgb": [
-                [
-                  128,
-                  57,
-                  163
-                ],
-                [
-                  171,
-                  75,
-                  143
-                ],
-                [
-                  135,
-                  45,
-                  126
-                ]
-              ]
-            }
-          }
-        },
-        "validation": {
-          "passed": true,
-          "attempts": 1
+        "source_image": {
+          "folder": "chromatic",
+          "file": "nat.jpg",
+          "sidecar": null
         }
       },
       "evaluation": {
         "pass_rules": {
-          "swatch_in": [
-            "C"
+          "any": [
+            {
+              "option_in": [
+                "C"
+              ]
+            },
+            {
+              "option_not_in": [
+                "A",
+                "B",
+                "D"
+              ],
+              "field_in": {
+                "field": "swatch",
+                "value": [
+                  "C"
+                ]
+              }
+            }
           ]
         },
         "fail_rules": {
-          "swatch_in": [
-            "A",
-            "B",
-            "D"
+          "any": [
+            {
+              "option_in": [
+                "A",
+                "B",
+                "D"
+              ]
+            },
+            {
+              "field_in": {
+                "field": "swatch",
+                "value": [
+                  "A",
+                  "B",
+                  "D"
+                ]
+              }
+            }
           ]
         }
       }
     },
     {
-      "challenge_id": "12541e06f3ee53512f73ac55",
+      "challenge_id": "d712b01da3dc24701010dd7d",
       "category": "DakinPexc",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/eaa26d4916e90aefb49e161b.png",
+          "url": "/assets/d2033df3e6c9f4d2e78b9178.png",
           "label": null
         }
       ],
+      "prompt": "Select all panels where the two marked gray regions look like different shades.",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "multi_select_image_grid",
+      "input_config": {
+        "options": [
+          {
+            "id": "1",
+            "label": "Panel 1"
+          },
+          {
+            "id": "3",
+            "label": "Panel 3"
+          },
+          {
+            "id": "2",
+            "label": "Panel 2"
+          },
+          {
+            "id": "4",
+            "label": "Panel 4"
+          }
+        ],
+        "none_label": "None, they all look the same",
+        "submission_field": "selected_panels"
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:3",
+        "transforms": {},
+        "answer_space": {
+          "option_order": [
+            "1",
+            "3",
+            "2",
+            "4"
+          ],
+          "panel_positions": [
+            0,
+            2,
+            1,
+            3
+          ],
+          "illusion_panels": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "control_panels": []
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
-          "function": "dakinpexc",
+          "function": "dakinPex",
           "args": {
             "panel_positions": [
-              1,
-              2,
               0,
+              2,
+              1,
               3
             ],
             "illusion_panels": [
               1,
               2,
-              3
-            ],
-            "control_panels": [
+              3,
               4
             ],
+            "control_panels": [],
             "panels": [
               {
                 "panel": 1,
-                "dimension": 480,
-                "bg_color": 133,
+                "dimension": 320,
+                "bg_color": 103,
                 "black": [
-                  21,
-                  29,
-                  2
+                  28,
+                  26,
+                  16
                 ],
                 "white": [
-                  218,
-                  248,
-                  234
+                  230,
+                  237,
+                  252
                 ],
-                "control": false
+                "control": false,
+                "target_delta": 0
               },
               {
                 "panel": 2,
-                "dimension": 320,
-                "bg_color": 90,
+                "dimension": 480,
+                "bg_color": 138,
                 "black": [
-                  3,
-                  26,
-                  17
+                  40,
+                  29,
+                  6
                 ],
                 "white": [
-                  251,
-                  249,
-                  250
+                  219,
+                  241,
+                  246
                 ],
-                "control": false
+                "control": false,
+                "target_delta": 0
               },
               {
                 "panel": 3,
                 "dimension": 480,
-                "bg_color": 130,
+                "bg_color": 140,
                 "black": [
                   28,
-                  26,
-                  15
+                  28,
+                  36
                 ],
                 "white": [
-                  230,
-                  234,
-                  234
+                  225,
+                  235,
+                  240
                 ],
-                "control": false
+                "control": false,
+                "target_delta": 0
               },
               {
                 "panel": 4,
                 "dimension": 480,
-                "bg_color": 141,
+                "bg_color": 164,
                 "black": [
-                  23,
-                  12,
-                  12
+                  1,
+                  15,
+                  13
                 ],
                 "white": [
-                  256,
-                  246,
-                  251
+                  243,
+                  238,
+                  238
                 ],
-                "control": true
+                "control": false,
+                "target_delta": 0
               }
             ]
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:3",
-        "transforms": {},
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
         "pass_rules": {
-          "panel_count_gte": 2
+          "option_not_in": [
+            "none"
+          ],
+          "field_in": {
+            "field": "selected_panels",
+            "value": [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "1",
+                "3"
+              ],
+              [
+                "1",
+                "4"
+              ],
+              [
+                "2",
+                "1"
+              ],
+              [
+                "2",
+                "3"
+              ],
+              [
+                "2",
+                "4"
+              ],
+              [
+                "3",
+                "1"
+              ],
+              [
+                "3",
+                "2"
+              ],
+              [
+                "3",
+                "4"
+              ],
+              [
+                "4",
+                "1"
+              ],
+              [
+                "4",
+                "2"
+              ],
+              [
+                "4",
+                "3"
+              ],
+              [
+                "1",
+                "2",
+                "3"
+              ],
+              [
+                "1",
+                "2",
+                "4"
+              ],
+              [
+                "1",
+                "3",
+                "2"
+              ],
+              [
+                "1",
+                "3",
+                "4"
+              ],
+              [
+                "1",
+                "4",
+                "2"
+              ],
+              [
+                "1",
+                "4",
+                "3"
+              ],
+              [
+                "2",
+                "1",
+                "3"
+              ],
+              [
+                "2",
+                "1",
+                "4"
+              ],
+              [
+                "2",
+                "3",
+                "1"
+              ],
+              [
+                "2",
+                "3",
+                "4"
+              ],
+              [
+                "2",
+                "4",
+                "1"
+              ],
+              [
+                "2",
+                "4",
+                "3"
+              ],
+              [
+                "3",
+                "1",
+                "2"
+              ],
+              [
+                "3",
+                "1",
+                "4"
+              ],
+              [
+                "3",
+                "2",
+                "1"
+              ],
+              [
+                "3",
+                "2",
+                "4"
+              ],
+              [
+                "3",
+                "4",
+                "1"
+              ],
+              [
+                "3",
+                "4",
+                "2"
+              ],
+              [
+                "4",
+                "1",
+                "2"
+              ],
+              [
+                "4",
+                "1",
+                "3"
+              ],
+              [
+                "4",
+                "2",
+                "1"
+              ],
+              [
+                "4",
+                "2",
+                "3"
+              ],
+              [
+                "4",
+                "3",
+                "1"
+              ],
+              [
+                "4",
+                "3",
+                "2"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "3"
+              ],
+              [
+                "1",
+                "3",
+                "2",
+                "4"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "2"
+              ],
+              [
+                "1",
+                "4",
+                "2",
+                "3"
+              ],
+              [
+                "1",
+                "4",
+                "3",
+                "2"
+              ],
+              [
+                "2",
+                "1",
+                "3",
+                "4"
+              ],
+              [
+                "2",
+                "1",
+                "4",
+                "3"
+              ],
+              [
+                "2",
+                "3",
+                "1",
+                "4"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "1"
+              ],
+              [
+                "2",
+                "4",
+                "1",
+                "3"
+              ],
+              [
+                "2",
+                "4",
+                "3",
+                "1"
+              ],
+              [
+                "3",
+                "1",
+                "2",
+                "4"
+              ],
+              [
+                "3",
+                "1",
+                "4",
+                "2"
+              ],
+              [
+                "3",
+                "2",
+                "1",
+                "4"
+              ],
+              [
+                "3",
+                "2",
+                "4",
+                "1"
+              ],
+              [
+                "3",
+                "4",
+                "1",
+                "2"
+              ],
+              [
+                "3",
+                "4",
+                "2",
+                "1"
+              ],
+              [
+                "4",
+                "1",
+                "2",
+                "3"
+              ],
+              [
+                "4",
+                "1",
+                "3",
+                "2"
+              ],
+              [
+                "4",
+                "2",
+                "1",
+                "3"
+              ],
+              [
+                "4",
+                "2",
+                "3",
+                "1"
+              ],
+              [
+                "4",
+                "3",
+                "1",
+                "2"
+              ],
+              [
+                "4",
+                "3",
+                "2",
+                "1"
+              ]
+            ]
+          }
         },
         "fail_rules": {
-          "option_in": [
-            "none"
+          "any": [
+            {
+              "option_in": [
+                "none"
+              ]
+            },
+            {
+              "field_in": {
+                "field": "selected_panels",
+                "value": [
+                  []
+                ]
+              }
+            }
           ]
         }
       }
     },
     {
-      "challenge_id": "66e7515c61fb1756e0afe7a3",
+      "challenge_id": "ef35a1aac0bc0d06b7063c0b",
       "category": "Dotill",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/4c2b19b76d49457df2bedd8e.png",
+          "url": "/assets/2e76b35fda3bb410a6ae9e39.png",
           "label": null
         }
       ],
+      "prompt": "Look across the grid naturally. Select any numbered dots that seem to fade or vanish.",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "interactive_canvas_points",
+      "input_config": {
+        "points": [
+          {
+            "id": "1",
+            "x": 392,
+            "y": 567
+          },
+          {
+            "id": "2",
+            "x": 560,
+            "y": 378
+          },
+          {
+            "id": "3",
+            "x": 336,
+            "y": 441
+          },
+          {
+            "id": "4",
+            "x": 504,
+            "y": 504
+          },
+          {
+            "id": "5",
+            "x": 168,
+            "y": 693
+          },
+          {
+            "id": "6",
+            "x": 56,
+            "y": 315
+          },
+          {
+            "id": "7",
+            "x": 336,
+            "y": 630
+          },
+          {
+            "id": "8",
+            "x": 336,
+            "y": 315
+          },
+          {
+            "id": "9",
+            "x": 168,
+            "y": 504
+          }
+        ],
+        "none_label": "I don't see any change",
+        "submission_field": "empty_clicks",
+        "selection_order": "ascending"
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:4",
+        "transforms": {},
+        "answer_space": {
+          "zone_positions": [
+            {
+              "number": 1,
+              "x": 392,
+              "y": 567
+            },
+            {
+              "number": 2,
+              "x": 560,
+              "y": 378
+            },
+            {
+              "number": 3,
+              "x": 336,
+              "y": 441
+            },
+            {
+              "number": 4,
+              "x": 504,
+              "y": 504
+            },
+            {
+              "number": 5,
+              "x": 168,
+              "y": 693
+            },
+            {
+              "number": 6,
+              "x": 56,
+              "y": 315
+            },
+            {
+              "number": 7,
+              "x": 336,
+              "y": 630
+            },
+            {
+              "number": 8,
+              "x": 336,
+              "y": 315
+            },
+            {
+              "number": 9,
+              "x": 168,
+              "y": 504
+            }
+          ]
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "dotill",
           "args": {
             "dimension": [
-              717,
-              692
+              757,
+              729
             ],
-            "hlinefreq": 9,
-            "wlinefreq": 9,
+            "hlinefreq": 13,
+            "wlinefreq": 12,
             "dotcolor": [
-              247,
-              218,
-              228
+              250,
+              223,
+              231
             ],
+            "dotradius": 3,
+            "horizontalcolor": [
+              62,
+              55,
+              57
+            ],
+            "verticalcolor": [
+              62,
+              55,
+              57
+            ],
+            "horizontalthickness": 3,
+            "verticalthickness": 5,
             "zone_positions": [
               {
                 "number": 1,
-                "x": 615,
-                "y": 557
+                "x": 392,
+                "y": 567
               },
               {
                 "number": 2,
-                "x": 307,
-                "y": 318
+                "x": 560,
+                "y": 378
               },
               {
                 "number": 3,
-                "x": 76,
-                "y": 159
+                "x": 336,
+                "y": 441
               },
               {
                 "number": 4,
-                "x": 538,
-                "y": 79
+                "x": 504,
+                "y": 504
               },
               {
                 "number": 5,
-                "x": 461,
-                "y": 398
+                "x": 168,
+                "y": 693
               },
               {
                 "number": 6,
-                "x": 384,
-                "y": 478
+                "x": 56,
+                "y": 315
               },
               {
                 "number": 7,
-                "x": 153,
-                "y": 239
+                "x": 336,
+                "y": 630
               },
               {
                 "number": 8,
-                "x": 230,
-                "y": 637
+                "x": 336,
+                "y": 315
               },
               {
                 "number": 9,
-                "x": 615,
-                "y": 557
+                "x": 168,
+                "y": 504
               }
             ]
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:4",
-        "transforms": {},
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
         "pass_rules": {
-          "empty_click_count_gte": 2
+          "option_not_in": [
+            "none"
+          ],
+          "field_in": {
+            "field": "empty_clicks",
+            "value": [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "1",
+                "3"
+              ],
+              [
+                "1",
+                "4"
+              ],
+              [
+                "1",
+                "5"
+              ],
+              [
+                "1",
+                "6"
+              ],
+              [
+                "1",
+                "7"
+              ],
+              [
+                "1",
+                "8"
+              ],
+              [
+                "1",
+                "9"
+              ],
+              [
+                "2",
+                "3"
+              ],
+              [
+                "2",
+                "4"
+              ],
+              [
+                "2",
+                "5"
+              ],
+              [
+                "2",
+                "6"
+              ],
+              [
+                "2",
+                "7"
+              ],
+              [
+                "2",
+                "8"
+              ],
+              [
+                "2",
+                "9"
+              ],
+              [
+                "3",
+                "4"
+              ],
+              [
+                "3",
+                "5"
+              ],
+              [
+                "3",
+                "6"
+              ],
+              [
+                "3",
+                "7"
+              ],
+              [
+                "3",
+                "8"
+              ],
+              [
+                "3",
+                "9"
+              ],
+              [
+                "4",
+                "5"
+              ],
+              [
+                "4",
+                "6"
+              ],
+              [
+                "4",
+                "7"
+              ],
+              [
+                "4",
+                "8"
+              ],
+              [
+                "4",
+                "9"
+              ],
+              [
+                "5",
+                "6"
+              ],
+              [
+                "5",
+                "7"
+              ],
+              [
+                "5",
+                "8"
+              ],
+              [
+                "5",
+                "9"
+              ],
+              [
+                "6",
+                "7"
+              ],
+              [
+                "6",
+                "8"
+              ],
+              [
+                "6",
+                "9"
+              ],
+              [
+                "7",
+                "8"
+              ],
+              [
+                "7",
+                "9"
+              ],
+              [
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3"
+              ],
+              [
+                "1",
+                "2",
+                "4"
+              ],
+              [
+                "1",
+                "2",
+                "5"
+              ],
+              [
+                "1",
+                "2",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4"
+              ],
+              [
+                "1",
+                "3",
+                "5"
+              ],
+              [
+                "1",
+                "3",
+                "6"
+              ],
+              [
+                "1",
+                "3",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5"
+              ],
+              [
+                "1",
+                "4",
+                "6"
+              ],
+              [
+                "1",
+                "4",
+                "7"
+              ],
+              [
+                "1",
+                "4",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4"
+              ],
+              [
+                "2",
+                "3",
+                "5"
+              ],
+              [
+                "2",
+                "3",
+                "6"
+              ],
+              [
+                "2",
+                "3",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5"
+              ],
+              [
+                "2",
+                "4",
+                "6"
+              ],
+              [
+                "2",
+                "4",
+                "7"
+              ],
+              [
+                "2",
+                "4",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "6"
+              ],
+              [
+                "2",
+                "5",
+                "7"
+              ],
+              [
+                "2",
+                "5",
+                "8"
+              ],
+              [
+                "2",
+                "5",
+                "9"
+              ],
+              [
+                "2",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5"
+              ],
+              [
+                "3",
+                "4",
+                "6"
+              ],
+              [
+                "3",
+                "4",
+                "7"
+              ],
+              [
+                "3",
+                "4",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "6"
+              ],
+              [
+                "3",
+                "5",
+                "7"
+              ],
+              [
+                "3",
+                "5",
+                "8"
+              ],
+              [
+                "3",
+                "5",
+                "9"
+              ],
+              [
+                "3",
+                "6",
+                "7"
+              ],
+              [
+                "3",
+                "6",
+                "8"
+              ],
+              [
+                "3",
+                "6",
+                "9"
+              ],
+              [
+                "3",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ],
+              [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ]
+            ]
+          }
         },
         "fail_rules": {
-          "option_in": [
-            "none"
+          "any": [
+            {
+              "option_in": [
+                "none"
+              ]
+            },
+            {
+              "field_eq": {
+                "field": "empty_clicks",
+                "value": []
+              }
+            }
           ]
         }
       }
     },
     {
-      "challenge_id": "ede195986e30400492ad8069",
+      "challenge_id": "e5be02dd8cfb6002bd97c45e",
       "category": "Enigma",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/5de389b617a2500d551ed4db.png",
+          "url": "/assets/5be25d77754f5aa5a0c4ad37.png",
           "label": null
         }
       ],
+      "prompt": "Focus on the center dot for 3\u20135 seconds. What appears to happen in the colored rings?",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "multi_choice_plus_direction",
+      "input_config": {
+        "options": [
+          {
+            "id": "pulsing_in_out",
+            "label": "They pulse in and out"
+          },
+          {
+            "id": "shimmering_rotation",
+            "label": "They shimmer or rotate"
+          },
+          {
+            "id": "completely_static",
+            "label": "They look completely still"
+          },
+          {
+            "id": "flashing_colors",
+            "label": "They flash different colors"
+          }
+        ],
+        "secondary_options": [
+          {
+            "id": "slow",
+            "label": "Slow"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "fast",
+            "label": "Fast"
+          }
+        ],
+        "secondary_enabled_for": [
+          "shimmering_rotation",
+          "pulsing_in_out"
+        ]
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:5",
+        "transforms": {
+          "mirror_x": false,
+          "rotate_deg": 0
+        },
+        "answer_space": {
+          "option_order": [
+            "pulsing_in_out",
+            "shimmering_rotation",
+            "completely_static",
+            "flashing_colors"
+          ],
+          "expected_option": [
+            "shimmering_rotation",
+            "pulsing_in_out"
+          ]
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "enigma",
           "args": {
-            "dimension": 639,
+            "dimension": 607,
             "linecolors": [
-              254,
-              225,
-              224
+              256,
+              251,
+              254
             ],
             "bgcolor": [
               13,
-              15,
-              11
+              17,
+              10
             ],
             "circle1": [
+              67,
               29,
-              255,
-              82
+              255
             ],
             "circle2": [
+              67,
               29,
-              255,
-              82
+              255
             ],
             "expected_option": [
               "shimmering_rotation",
               "pulsing_in_out"
             ],
-            "mirror_x": true,
-            "rotate_deg": 180
+            "mirror_x": false,
+            "rotate_deg": 0
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:5",
-        "transforms": {
-          "mirror_x": true,
-          "rotate_deg": 180
-        },
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
@@ -635,97 +4672,75 @@
       }
     },
     {
-      "challenge_id": "87ae4f691429850d81948ed6",
-      "category": "Eyecolour",
-      "media_type": "single_image",
-      "assets": [
-        {
-          "id": "img_1",
-          "url": "/assets/7a7f3bd0a0bb24b077e7f08d.png",
-          "label": null
-        }
-      ],
-      "generation": {
-        "sorceress": {
-          "version": "1.8.8",
-          "function": "eyecolour",
-          "args": {
-            "alpha": 0.8377206055433442,
-            "beta": 0.20248477964872524,
-            "M": 28,
-            "luminance": 0.6276596168140097,
-            "saturation": 0.9700876498480528,
-            "colors": [
-              20,
-              170,
-              80
-            ],
-            "source_image": {
-              "folder": "eyecolour",
-              "file": "nat.jpg",
-              "sidecar": "nat.json"
-            },
-            "induced_option": "green_hazel",
-            "mirror_x": false,
-            "rotate_deg": 0
-          }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:6",
-        "transforms": {
-          "mirror_x": false,
-          "rotate_deg": 0
-        },
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
-        }
-      },
-      "evaluation": {
-        "pass_rules": {
-          "option_in": [
-            "green_hazel"
-          ]
-        },
-        "fail_rules": {
-          "option_in": [
-            "pure_gray"
-          ]
-        }
-      }
-    },
-    {
-      "challenge_id": "972a9be0aea215277bc5d4cc",
+      "challenge_id": "05c56a289d8b7d6f6b413162",
       "category": "Footsteps",
       "media_type": "animated",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/952714dd15e67e3649961137.gif",
+          "url": "/assets/ee9b8e9206ed3ffa9449d979.gif",
           "label": null
         }
       ],
+      "prompt": "Keep your eyes on the small red rectangle. How do the moving bars appear to move?",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "structured_choice",
+      "input_config": {
+        "options": [
+          {
+            "id": "teleporting",
+            "label": "They disappear and reappear"
+          },
+          {
+            "id": "oscillating_back_forth",
+            "label": "They wobble or move back and forth"
+          },
+          {
+            "id": "perfectly_constant",
+            "label": "They glide smoothly at a constant speed"
+          },
+          {
+            "id": "stepping_stuttering",
+            "label": "They speed up and slow down in steps"
+          }
+        ]
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:6",
+        "transforms": {},
+        "answer_space": {
+          "option_order": [
+            "teleporting",
+            "oscillating_back_forth",
+            "perfectly_constant",
+            "stepping_stuttering"
+          ],
+          "expected_option": [
+            "stepping_stuttering",
+            "oscillating_back_forth"
+          ]
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "footsteps",
           "args": {
-            "speed": 3,
-            "strip_width": 13,
-            "block_width": 51,
-            "block_height": 17,
-            "y_yellow": 80,
-            "y_blue": 352,
-            "canvas_height": 413,
-            "canvas_width": 510
+            "speed": 2,
+            "strip_width": 8,
+            "block_width": 54,
+            "block_height": 21,
+            "y_yellow": 89,
+            "y_blue": 354,
+            "canvas_height": 408,
+            "canvas_width": 536,
+            "expected_option": [
+              "stepping_stuttering",
+              "oscillating_back_forth"
+            ]
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:7",
-        "transforms": {},
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
@@ -743,45 +4758,81 @@
       }
     },
     {
-      "challenge_id": "2b00091092d99a829f2a0eb1",
+      "challenge_id": "92c3ccc896744fc2e254bcff",
       "category": "Grids2",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/05af5e93860bfa3f34f2d13b.png",
+          "url": "/assets/85508daf64be53b4ccfc3651.png",
           "label": null
         }
       ],
+      "prompt": "Stare at the + for 5 seconds. What happens to the small circles at the corners?",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "radio_plus_count_estimate",
+      "input_config": {
+        "options": [
+          {
+            "id": "all_stay_visible",
+            "label": "All circles stay clearly visible"
+          },
+          {
+            "id": "circles_change_color",
+            "label": "The circles change color"
+          },
+          {
+            "id": "some_disappear",
+            "label": "Some circles fade or disappear"
+          }
+        ],
+        "slider": {
+          "label": "Percentage that seemed to fade at once",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0
+        }
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:7",
+        "transforms": {
+          "mirror_x": true,
+          "rotate_deg": 0
+        },
+        "answer_space": {
+          "option_order": [
+            "all_stay_visible",
+            "circles_change_color",
+            "some_disappear"
+          ],
+          "fixation_xy": [
+            178,
+            80
+          ]
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "grids2",
           "args": {
-            "line_width": 3,
+            "line_width": 7,
             "line_color": [
-              105,
-              128,
-              117
+              104,
+              110,
+              160
             ],
-            "fill_color": 226,
+            "fill_color": 244,
             "fixation_xy": [
-              481,
-              175
+              178,
+              80
             ],
-            "mirror_x": false,
-            "rotate_deg": 270
+            "mirror_x": true,
+            "rotate_deg": 0
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:8",
-        "transforms": {
-          "mirror_x": false,
-          "rotate_deg": 270
-        },
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
@@ -789,104 +4840,161 @@
           "option_in": [
             "some_disappear"
           ],
-          "slider_gte": 10
+          "slider_gte": 10,
+          "slider_lte": 100
         },
         "fail_rules": {
-          "option_in": [
-            "all_stay_visible"
-          ],
-          "slider_lte": 0
+          "any": [
+            {
+              "option_in": [
+                "all_stay_visible"
+              ]
+            },
+            {
+              "slider_eq": 0
+            }
+          ]
         }
       }
     },
     {
-      "challenge_id": "39b8694e12ed1ce59de732eb",
+      "challenge_id": "fed910c8e2be7cf50e469ebd",
       "category": "Whiteill",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/23d065b8e9e2e8c66294d8ca.png",
+          "url": "/assets/aa76dc721864a256687aa95c.png",
           "label": null
         }
       ],
+      "prompt": "Compare Bar A and Bar B. Which looks lighter, and by how much?",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "comparative_slider",
+      "input_config": {
+        "slider": {
+          "label": "Apparent brightness difference",
+          "min": -5,
+          "max": 5,
+          "step": 0.1,
+          "default": 0,
+          "left_label": "Bar A looks lighter",
+          "right_label": "Bar B looks lighter",
+          "center_label": "They look identical"
+        }
+      },
       "generation": {
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:8",
+        "transforms": {},
+        "answer_space": {
+          "illusion_predicted_side": "+"
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
         "sorceress": {
           "version": "1.8.8",
           "function": "whiteill",
           "args": {
-            "dimension": 694,
-            "bgrec1": 120,
-            "bar_a_on_dark": true,
-            "illusion_predicted_side": "-"
+            "dimension": 620,
+            "bgrec1": 146,
+            "bar_a_on_dark": false,
+            "illusion_predicted_side": "+"
           }
-        },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:9",
-        "transforms": {},
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
         }
       },
       "evaluation": {
         "pass_rules": {
-          "slider_side": "-",
-          "slider_abs_gte": 1
+          "slider_side": "+",
+          "slider_abs_gte": 1,
+          "slider_abs_lte": 5
         },
         "fail_rules": {
-          "slider_abs_lte": 0
+          "any": [
+            {
+              "slider_eq": 0
+            },
+            {
+              "slider_side": "-",
+              "slider_abs_gte": 1
+            }
+          ]
         }
       }
     },
     {
-      "challenge_id": "f2001ced1f7799db659f5e71",
+      "challenge_id": "6e2e47a903c6ac1ee2e40fb0",
       "category": "CCOB",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/0c46ec509cfe7bca6e775df3.png",
+          "url": "/assets/90f110639748f58f1d64f080.png",
           "label": null
         }
       ],
+      "prompt": "Look at the overall brightness of the Left side versus the Right side. Drag the marker to show which side looks brighter overall.",
+      "instruction_hint": "Answer based on your first visual impression.",
+      "input_type": "comparative_slider",
+      "input_config": {
+        "slider": {
+          "label": "Apparent brightness difference",
+          "min": -5,
+          "max": 5,
+          "step": 0.1,
+          "default": 0,
+          "left_label": "Left side looks much brighter",
+          "right_label": "Right side looks much brighter",
+          "center_label": "Both sides look equally bright"
+        }
+      },
       "generation": {
-        "sorceress": {
-          "version": "1.8.8",
-          "function": "ccob",
+        "seed_ref": "hmac:44ca3c8eaea103e0c60c7f3ec29f64cd:9",
+        "transforms": {},
+        "answer_space": {
+          "predicted_brighter_side": "right"
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        },
+        "renderer": {
+          "function": "cornsweet_profile",
           "args": {
             "canvas": [
-              652,
-              304
+              720,
+              440
             ],
-            "L0": 111,
-            "A": 18,
-            "w": 20,
-            "x_e": 303,
-            "polarity": "bright_left_dark_right",
+            "plateau_gray": 140,
+            "plateau_width": 90,
+            "edge_x": 340,
+            "amplitude": 38,
+            "decay": 35,
+            "polarity": 1,
+            "texture_amplitude": 14,
             "predicted_brighter_side": "right",
             "source_image": {
               "folder": "ccob",
-              "file": "vibrant-earth.jpg",
+              "file": "rainbow_planet.jpg",
               "sidecar": null
             }
           }
         },
-        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:10",
-        "transforms": {},
-        "answer_space": {},
-        "validation": {
-          "passed": true,
-          "attempts": 1
+        "source_image": {
+          "folder": "ccob",
+          "file": "rainbow_planet.jpg",
+          "sidecar": null
         }
       },
       "evaluation": {
         "pass_rules": {
           "slider_side": "right",
-          "slider_abs_gte": 1
+          "slider_abs_gte": 1,
+          "slider_abs_lte": 5
         },
         "fail_rules": {
-          "slider_abs_lte": 0
+          "slider_eq": 0
         }
       }
     }
