@@ -17,6 +17,7 @@ def challenge(challenge_id: str, category: str, option: str) -> dict:
         "assets": [],
         "prompt": "Choose what you see.",
         "input_type": "radio",
+        "generation": {"sorceress": {"args": {"expected_option": "secret"}}},
         "evaluation": {
             "pass_rules": {"option_in": [option]},
             "fail_rules": {"option_in": ["geometric"]},
@@ -59,6 +60,7 @@ class BackendTests(unittest.TestCase):
         started = server.start_session(server.StartSessionRequest(total_tests=3))
 
         self.assertNotIn("evaluation", started["challenge"])
+        self.assertNotIn("generation", started["challenge"])
         self.assertEqual(started["current_test"], 1)
 
         response = server.submit_session(
@@ -91,10 +93,94 @@ class BackendTests(unittest.TestCase):
             server.start_session(server.StartSessionRequest(total_tests=3))
         self.assertEqual(raised.exception.status_code, 503)
 
+    def test_late_answer_fails_using_server_clock_not_client_timing(self) -> None:
+        self.write_manifest()
+        with patch.object(server.time, "monotonic", return_value=100.0):
+            started = server.start_session(
+                server.StartSessionRequest(
+                    total_tests=3,
+                    min_passes_required=3,
+                    max_time_per_test_sec=5,
+                )
+            )
+
+        with patch.object(server.time, "monotonic", return_value=106.0):
+            response = server.submit_session(
+                started["session_id"],
+                server.SubmitRequest(
+                    payload={"option": "illusion"},
+                    response_time_ms=0,
+                ),
+            )
+
+        self.assertEqual(response["status"], "in_progress")
+        session = server._sessions[started["session_id"]]
+        self.assertEqual(session.passed, 0)
+        self.assertEqual(session.results[0]["response_time_ms"], 6000)
+
+    def test_session_ttl_expires_and_removes_session(self) -> None:
+        self.write_manifest()
+        with patch.object(server, "SESSION_TTL_SECONDS", 10):
+            with patch.object(server.time, "monotonic", return_value=100.0):
+                started = server.start_session(server.StartSessionRequest(total_tests=3))
+
+            with patch.object(server.time, "monotonic", return_value=110.0):
+                with self.assertRaises(HTTPException) as raised:
+                    server.get_session_status(started["session_id"])
+
+        self.assertEqual(raised.exception.status_code, 410)
+        self.assertNotIn(started["session_id"], server._sessions)
+
+    def test_session_ttl_is_swept_when_starting_another_session(self) -> None:
+        self.write_manifest()
+        with patch.object(server, "SESSION_TTL_SECONDS", 10):
+            with patch.object(server.time, "monotonic", return_value=100.0):
+                started = server.start_session(server.StartSessionRequest(total_tests=3))
+
+            with patch.object(server.time, "monotonic", return_value=110.0):
+                server.start_session(server.StartSessionRequest(total_tests=3))
+
+        self.assertNotIn(started["session_id"], server._sessions)
+
+    def test_client_cannot_increase_server_maximum_challenge_timeout(self) -> None:
+        with self.assertRaises(ValueError):
+            server.StartSessionRequest(
+                max_time_per_test_sec=server.MAX_TIME_PER_TEST_SEC + 1
+            )
+
     def test_asset_getter_rejects_paths_outside_asset_directory(self) -> None:
         with self.assertRaises(HTTPException) as raised:
             server.get_media_asset("..\\outside.png")
         self.assertEqual(raised.exception.status_code, 404)
+
+    def test_asset_getter_supports_future_category_subdirectories(self) -> None:
+        category_dir = self.asset_dir / "new_category"
+        category_dir.mkdir()
+        asset = category_dir / "illusion.png"
+        asset.write_bytes(b"image")
+
+        self.assertEqual(server.get_media_asset("new_category/illusion.png"), asset)
+
+    def test_generated_manifest_assets_resolve_and_start_default_session(self) -> None:
+        illusions_dir = server.ILLUSIONS_DIR
+        manifest_path = illusions_dir / "manifest.json"
+        if not manifest_path.is_file():
+            self.skipTest("Generated illusion manifest is not present")
+
+        with patch.object(server, "DATA_DIR", illusions_dir), patch.object(
+            server, "ASSET_DIR", illusions_dir / "assets"
+        ):
+            challenges = server.get_challenges()
+            self.assertTrue(challenges)
+            for challenge_spec in challenges:
+                for asset in challenge_spec.get("assets", []):
+                    asset_path = asset["url"].removeprefix("/assets/")
+                    served_asset = server.get_asset(asset_path)
+                    self.assertTrue(Path(served_asset.path).is_file())
+
+            session = server.start_session(server.StartSessionRequest())
+            self.assertEqual(session["status"], "in_progress")
+            self.assertNotIn("evaluation", session["challenge"])
 
     def test_rule_matching_supports_compound_and_alternative_conditions(self) -> None:
         challenge_spec = {
@@ -126,6 +212,38 @@ class BackendTests(unittest.TestCase):
             }
         }
         self.assertFalse(server.evaluate_submission(challenge_spec, {"option": "anything"}))
+
+    def test_generated_manifest_rules_evaluate(self) -> None:
+        panel_challenge = {
+            "evaluation": {
+                "pass_rules": {"panel_count_gte": 2},
+                "fail_rules": {"option_in": ["none"]},
+            }
+        }
+        dot_challenge = {
+            "evaluation": {
+                "pass_rules": {"empty_click_count_gte": 2},
+                "fail_rules": {"option_in": ["none"]},
+            }
+        }
+        whiteill_challenge = {
+            "evaluation": {
+                "pass_rules": {"slider_side": "-", "slider_abs_gte": 1},
+                "fail_rules": {"slider_abs_lte": 0},
+            }
+        }
+
+        self.assertTrue(
+            server.evaluate_submission(
+                panel_challenge, {"selected_panels": ["1", "2"]}
+            )
+        )
+        self.assertTrue(
+            server.evaluate_submission(dot_challenge, {"empty_click_count": 2})
+        )
+        self.assertTrue(
+            server.evaluate_submission(whiteill_challenge, {"slider": -2})
+        )
 
 
 if __name__ == "__main__":

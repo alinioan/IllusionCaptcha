@@ -3,6 +3,7 @@ import os
 import random
 import secrets
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,12 +14,23 @@ from pydantic import BaseModel, Field
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.environ.get("CAPTCHA_DATA_DIR", BACKEND_DIR / "data")).resolve()
-ASSET_DIR = Path(os.environ.get("CAPTCHA_ASSET_DIR", BACKEND_DIR / "static" / "assets")).resolve()
+ILLUSIONS_DIR = Path(
+    os.environ.get(
+        "CAPTCHA_ILLUSIONS_DIR",
+        BACKEND_DIR / "illusion_generation" / "illusions",
+    )
+).resolve()
+DATA_DIR = Path(os.environ.get("CAPTCHA_DATA_DIR", ILLUSIONS_DIR)).resolve()
+ASSET_DIR = Path(os.environ.get("CAPTCHA_ASSET_DIR", ILLUSIONS_DIR / "assets")).resolve()
 MANIFEST_FILENAME = os.environ.get("CAPTCHA_MANIFEST_FILENAME", "manifest.json")
 DEFAULT_TOTAL_TESTS = 5
 DEFAULT_MIN_PASSES = 4
-DEFAULT_MAX_TIME_PER_TEST_SEC = 45
+MAX_TIME_PER_TEST_SEC = int(os.environ.get("CAPTCHA_MAX_TIME_PER_TEST_SEC", "45"))
+SESSION_TTL_SECONDS = int(os.environ.get("CAPTCHA_SESSION_TTL_SECONDS", "900"))
+if not 1 <= MAX_TIME_PER_TEST_SEC <= 3600:
+    raise ValueError("CAPTCHA_MAX_TIME_PER_TEST_SEC must be between 1 and 3600")
+if not 1 <= SESSION_TTL_SECONDS <= 86400:
+    raise ValueError("CAPTCHA_SESSION_TTL_SECONDS must be between 1 and 86400")
 
 app = FastAPI(title="Perceptual Illusion CAPTCHA API")
 _sessions: dict[str, "Session"] = {}
@@ -32,7 +44,11 @@ class ManifestError(Exception):
 class StartSessionRequest(BaseModel):
     total_tests: int = Field(default=DEFAULT_TOTAL_TESTS, ge=3, le=11)
     min_passes_required: int | None = Field(default=None, ge=1, le=11)
-    max_time_per_test_sec: int = Field(default=DEFAULT_MAX_TIME_PER_TEST_SEC, gt=0)
+    max_time_per_test_sec: int = Field(
+        default=MAX_TIME_PER_TEST_SEC,
+        ge=1,
+        le=MAX_TIME_PER_TEST_SEC,
+    )
 
 
 class SubmitRequest(BaseModel):
@@ -45,6 +61,8 @@ class Session:
     challenges: list[dict[str, Any]]
     min_passes_required: int
     max_time_per_test_sec: int
+    created_at: float
+    challenge_started_at: float
     current_index: int = 0
     passed: int = 0
     results: list[dict[str, Any]] = field(default_factory=list)
@@ -111,7 +129,63 @@ def get_challenges() -> list[dict[str, Any]]:
 
 
 def _public_challenge(challenge: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in challenge.items() if key != "evaluation"}
+    return {
+        key: value
+        for key, value in challenge.items()
+        if key not in {"evaluation", "generation"}
+    }
+
+
+def _purge_expired_sessions(now: float) -> set[str]:
+    expired_ids = {
+        session_id
+        for session_id, session in _sessions.items()
+        if now - session.created_at >= SESSION_TTL_SECONDS
+    }
+    for session_id in expired_ids:
+        del _sessions[session_id]
+    return expired_ids
+
+
+def _get_session(session_id: str, now: float) -> Session:
+    expired_ids = _purge_expired_sessions(now)
+    if session_id in expired_ids:
+        raise HTTPException(status_code=410, detail="Session has expired")
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
+
+
+def _finish_session(session: Session) -> None:
+    if session.passed >= session.min_passes_required:
+        session.status = "VERIFIED_HUMAN"
+        session.verification_token = secrets.token_urlsafe(32)
+    else:
+        session.status = "VERIFICATION_FAILED"
+
+
+def _advance_session(
+    session: Session,
+    passed: bool,
+    response_time_ms: int,
+    now: float,
+) -> None:
+    challenge = session.challenges[session.current_index]
+    session.passed += int(passed)
+    session.results.append(
+        {
+            "challenge_id": challenge["challenge_id"],
+            "category": challenge["category"],
+            "verdict": "PASS" if passed else "FAIL",
+            "response_time_ms": response_time_ms,
+        }
+    )
+    session.current_index += 1
+    if session.current_index < len(session.challenges):
+        session.challenge_started_at = now
+    else:
+        _finish_session(session)
 
 
 def _number_from_payload(payload: dict[str, Any], preferred_key: str = "slider") -> float | None:
@@ -192,6 +266,39 @@ def _matches_rule(payload: dict[str, Any], rules: dict[str, Any]) -> bool:
             if not comparisons[key]:
                 return False
             continue
+        if key in ("panel_count_gte", "empty_click_count_gte"):
+            field_name = (
+                "selected_panels" if key == "panel_count_gte" else "empty_clicks"
+            )
+            count_field = (
+                "panel_count" if key == "panel_count_gte" else "empty_click_count"
+            )
+            values = payload.get(field_name)
+            count = payload.get(count_field)
+            if isinstance(values, list):
+                count = len(values)
+            if (
+                not isinstance(count, (int, float))
+                or isinstance(count, bool)
+                or not isinstance(expected, (int, float))
+                or isinstance(expected, bool)
+                or count < expected
+            ):
+                return False
+            continue
+        if key == "slider_side":
+            number = _number_from_payload(payload)
+            if number is None:
+                return False
+            if expected in ("-", "left"):
+                matched = number < 0
+            elif expected in ("+", "right"):
+                matched = number > 0
+            else:
+                return False
+            if not matched:
+                return False
+            continue
         if key in ("none_selected", "selection_is_empty"):
             explicit_none = payload.get("none", payload.get("none_selected"))
             selections = payload.get("selections", payload.get("selected"))
@@ -269,6 +376,9 @@ def _session_response(session_id: str, session: Session) -> dict[str, Any]:
 
 @app.post("/api/session/start")
 def start_session(request: StartSessionRequest) -> dict[str, Any]:
+    with _sessions_lock:
+        _purge_expired_sessions(time.monotonic())
+
     try:
         available = get_challenges()
     except ManifestError as error:
@@ -294,11 +404,14 @@ def start_session(request: StartSessionRequest) -> dict[str, Any]:
             detail="min_passes_required cannot exceed total_tests",
         )
 
+    created_at = time.monotonic()
     session_id = secrets.token_urlsafe(24)
     session = Session(
         challenges=selected,
         min_passes_required=min_passes,
         max_time_per_test_sec=request.max_time_per_test_sec,
+        created_at=created_at,
+        challenge_started_at=created_at,
     )
     with _sessions_lock:
         _sessions[session_id] = session
@@ -307,42 +420,27 @@ def start_session(request: StartSessionRequest) -> dict[str, Any]:
 
 @app.post("/api/session/{session_id}/submit")
 def submit_session(session_id: str, request: SubmitRequest) -> dict[str, Any]:
+    now = time.monotonic()
     with _sessions_lock:
-        session = _sessions.get(session_id)
-        if session is None:
-            raise HTTPException(status_code=404, detail="Session not found")
+        session = _get_session(session_id, now)
         if session.status != "in_progress":
             raise HTTPException(status_code=409, detail="Session is already complete")
 
         current_challenge = session.challenges[session.current_index]
-        passed = evaluate_submission(current_challenge, request.payload)
-        session.passed += int(passed)
-        session.results.append(
-            {
-                "challenge_id": current_challenge["challenge_id"],
-                "category": current_challenge["category"],
-                "verdict": "PASS" if passed else "FAIL",
-                "response_time_ms": request.response_time_ms,
-            }
+        elapsed = max(0.0, now - session.challenge_started_at)
+        passed = (
+            elapsed < session.max_time_per_test_sec
+            and evaluate_submission(current_challenge, request.payload)
         )
-        session.current_index += 1
-        if session.current_index < len(session.challenges):
-            return _session_response(session_id, session)
-
-        if session.passed >= session.min_passes_required:
-            session.status = "VERIFIED_HUMAN"
-            session.verification_token = secrets.token_urlsafe(32)
-        else:
-            session.status = "VERIFICATION_FAILED"
+        _advance_session(session, passed, int(elapsed * 1000), now)
         return _session_response(session_id, session)
 
 
 @app.get("/api/session/{session_id}/status")
 def get_session_status(session_id: str) -> dict[str, Any]:
+    now = time.monotonic()
     with _sessions_lock:
-        session = _sessions.get(session_id)
-        if session is None:
-            raise HTTPException(status_code=404, detail="Session not found")
+        session = _get_session(session_id, now)
         return _session_response(session_id, session)
 
 

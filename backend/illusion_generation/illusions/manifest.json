@@ -1,14 +1,14 @@
 {
-  "session_id": "d303e66bb094533f8fbf6e8687d35743",
+  "session_id": "73172c131439918e8113f8a9405e28cd",
   "challenges": [
     {
-      "challenge_id": "8015e25bd6802f916a6ccdb2",
+      "challenge_id": "29f63466e9be212fa875f0b7",
       "category": "Blackhole",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/93d4d8a30fdf5332f650d635.png",
+          "url": "/assets/78f144a1b84a69d3936220b0.png",
           "label": null
         }
       ],
@@ -19,25 +19,25 @@
           "args": {
             "outputname": "blackhole",
             "dimensions": [
-              845,
-              617
+              662,
+              819
             ],
-            "circle_size": 7,
+            "circle_size": 8,
             "frequency": 5,
-            "shape": "circle",
+            "shape": "rectangle",
             "circle_color": [
-              18,
-              10,
-              30
+              24,
+              30,
+              18
             ],
             "mirror_x": true,
-            "rotate_deg": 90
+            "rotate_deg": 0
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:0",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:0",
         "transforms": {
           "mirror_x": true,
-          "rotate_deg": 90
+          "rotate_deg": 0
         },
         "answer_space": {},
         "validation": {
@@ -62,13 +62,13 @@
       }
     },
     {
-      "challenge_id": "04ec829ec94b3e026b733f4b",
+      "challenge_id": "25f9873016f7e8c483a54427",
       "category": "CafeWall",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/7a104468c5b93e8525d01dd8.png",
+          "url": "/assets/a593a502c5d50ce13c8799f7.png",
           "label": null
         }
       ],
@@ -77,31 +77,31 @@
           "version": "1.8.8",
           "function": "cafewall",
           "args": {
-            "dimension": 1046,
+            "dimension": 913,
             "brickcolor": [
-              256,
-              239,
-              212
+              216,
+              213,
+              230
             ],
             "bgcolor": [
-              5,
-              45,
-              41
+              7,
+              32,
+              4
             ],
             "crop": [
-              208,
-              193,
-              739,
-              739
+              23,
+              152,
+              729,
+              729
             ],
-            "mirror_x": true,
-            "rotate_deg": 0
+            "mirror_x": false,
+            "rotate_deg": 90
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:1",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:1",
         "transforms": {
-          "mirror_x": true,
-          "rotate_deg": 0
+          "mirror_x": false,
+          "rotate_deg": 90
         },
         "answer_space": {},
         "validation": {
@@ -127,13 +127,239 @@
       }
     },
     {
-      "challenge_id": "bcfad1c9cb54be3156880871",
+      "challenge_id": "6bb25607c2e7851d8ea54b6c",
+      "category": "Chromatic",
+      "media_type": "animated",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/037e30ad7229155d0f08be67.gif",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "chromatic",
+          "args": {
+            "method": "CMCCAT2000",
+            "Gifduration": 7,
+            "XYZ_w": [
+              110,
+              75,
+              35
+            ],
+            "XYZ_wr": [
+              200,
+              120,
+              75
+            ],
+            "L_A": 2000,
+            "source_image": {
+              "folder": "chromatic",
+              "file": "nat.jpg",
+              "sidecar": null
+            },
+            "answer_space": {
+              "swatch_roles": {
+                "A": {
+                  "role": "distractor",
+                  "rgb": [
+                    [
+                      154,
+                      96,
+                      73
+                    ],
+                    [
+                      197,
+                      114,
+                      53
+                    ],
+                    [
+                      161,
+                      84,
+                      36
+                    ]
+                  ]
+                },
+                "B": {
+                  "role": "raw",
+                  "rgb": [
+                    [
+                      8,
+                      85,
+                      141
+                    ],
+                    [
+                      129,
+                      136,
+                      85
+                    ],
+                    [
+                      27,
+                      49,
+                      36
+                    ]
+                  ]
+                },
+                "C": {
+                  "role": "adapted",
+                  "rgb": [
+                    [
+                      47,
+                      73,
+                      93
+                    ],
+                    [
+                      128,
+                      130,
+                      112
+                    ],
+                    [
+                      36,
+                      43,
+                      39
+                    ]
+                  ]
+                },
+                "D": {
+                  "role": "distractor",
+                  "rgb": [
+                    [
+                      128,
+                      57,
+                      163
+                    ],
+                    [
+                      171,
+                      75,
+                      143
+                    ],
+                    [
+                      135,
+                      45,
+                      126
+                    ]
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:2",
+        "transforms": {},
+        "answer_space": {
+          "swatch_roles": {
+            "A": {
+              "role": "distractor",
+              "rgb": [
+                [
+                  154,
+                  96,
+                  73
+                ],
+                [
+                  197,
+                  114,
+                  53
+                ],
+                [
+                  161,
+                  84,
+                  36
+                ]
+              ]
+            },
+            "B": {
+              "role": "raw",
+              "rgb": [
+                [
+                  8,
+                  85,
+                  141
+                ],
+                [
+                  129,
+                  136,
+                  85
+                ],
+                [
+                  27,
+                  49,
+                  36
+                ]
+              ]
+            },
+            "C": {
+              "role": "adapted",
+              "rgb": [
+                [
+                  47,
+                  73,
+                  93
+                ],
+                [
+                  128,
+                  130,
+                  112
+                ],
+                [
+                  36,
+                  43,
+                  39
+                ]
+              ]
+            },
+            "D": {
+              "role": "distractor",
+              "rgb": [
+                [
+                  128,
+                  57,
+                  163
+                ],
+                [
+                  171,
+                  75,
+                  143
+                ],
+                [
+                  135,
+                  45,
+                  126
+                ]
+              ]
+            }
+          }
+        },
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "swatch_in": [
+            "C"
+          ]
+        },
+        "fail_rules": {
+          "swatch_in": [
+            "A",
+            "B",
+            "D"
+          ]
+        }
+      }
+    },
+    {
+      "challenge_id": "12541e06f3ee53512f73ac55",
       "category": "DakinPexc",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/42900d8f24376f16b043c3e4.png",
+          "url": "/assets/eaa26d4916e90aefb49e161b.png",
           "label": null
         }
       ],
@@ -143,10 +369,10 @@
           "function": "dakinpexc",
           "args": {
             "panel_positions": [
-              3,
               1,
+              2,
               0,
-              2
+              3
             ],
             "illusion_panels": [
               1,
@@ -160,71 +386,71 @@
               {
                 "panel": 1,
                 "dimension": 480,
-                "bg_color": 152,
+                "bg_color": 133,
                 "black": [
-                  7,
-                  24,
-                  8
+                  21,
+                  29,
+                  2
                 ],
                 "white": [
-                  233,
-                  240,
-                  245
+                  218,
+                  248,
+                  234
                 ],
                 "control": false
               },
               {
                 "panel": 2,
-                "dimension": 480,
-                "bg_color": 102,
+                "dimension": 320,
+                "bg_color": 90,
                 "black": [
-                  36,
-                  20,
-                  14
+                  3,
+                  26,
+                  17
                 ],
                 "white": [
-                  217,
-                  244,
-                  236
+                  251,
+                  249,
+                  250
                 ],
                 "control": false
               },
               {
                 "panel": 3,
-                "dimension": 320,
-                "bg_color": 123,
+                "dimension": 480,
+                "bg_color": 130,
                 "black": [
-                  18,
-                  31,
-                  30
+                  28,
+                  26,
+                  15
                 ],
                 "white": [
-                  233,
-                  246,
-                  248
+                  230,
+                  234,
+                  234
                 ],
                 "control": false
               },
               {
                 "panel": 4,
-                "dimension": 320,
-                "bg_color": 93,
+                "dimension": 480,
+                "bg_color": 141,
                 "black": [
-                  15,
-                  1,
-                  3
+                  23,
+                  12,
+                  12
                 ],
                 "white": [
-                  227,
-                  220,
-                  254
+                  256,
+                  246,
+                  251
                 ],
                 "control": true
               }
             ]
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:3",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:3",
         "transforms": {},
         "answer_space": {},
         "validation": {
@@ -244,13 +470,13 @@
       }
     },
     {
-      "challenge_id": "79f3db71535a5aa5f3dd0602",
+      "challenge_id": "66e7515c61fb1756e0afe7a3",
       "category": "Dotill",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/789a99880ff5a0b6bbf9cb91.png",
+          "url": "/assets/4c2b19b76d49457df2bedd8e.png",
           "label": null
         }
       ],
@@ -260,66 +486,66 @@
           "function": "dotill",
           "args": {
             "dimension": [
-              643,
-              872
+              717,
+              692
             ],
             "hlinefreq": 9,
             "wlinefreq": 9,
             "dotcolor": [
-              237,
-              231,
-              243
+              247,
+              218,
+              228
             ],
             "zone_positions": [
               {
                 "number": 1,
-                "x": 678,
-                "y": 571
+                "x": 615,
+                "y": 557
               },
               {
                 "number": 2,
-                "x": 775,
-                "y": 71
+                "x": 307,
+                "y": 318
               },
               {
                 "number": 3,
-                "x": 387,
-                "y": 142
+                "x": 76,
+                "y": 159
               },
               {
                 "number": 4,
-                "x": 290,
-                "y": 357
+                "x": 538,
+                "y": 79
               },
               {
                 "number": 5,
-                "x": 96,
-                "y": 428
+                "x": 461,
+                "y": 398
               },
               {
                 "number": 6,
-                "x": 193,
-                "y": 214
+                "x": 384,
+                "y": 478
               },
               {
                 "number": 7,
-                "x": 581,
-                "y": 500
+                "x": 153,
+                "y": 239
               },
               {
                 "number": 8,
-                "x": 484,
-                "y": 285
+                "x": 230,
+                "y": 637
               },
               {
                 "number": 9,
-                "x": 678,
-                "y": 571
+                "x": 615,
+                "y": 557
               }
             ]
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:4",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:4",
         "transforms": {},
         "answer_space": {},
         "validation": {
@@ -339,13 +565,13 @@
       }
     },
     {
-      "challenge_id": "b2d1a669b8531d002f59ce34",
+      "challenge_id": "ede195986e30400492ad8069",
       "category": "Enigma",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/28f3bd3b237671375efd656b.png",
+          "url": "/assets/5de389b617a2500d551ed4db.png",
           "label": null
         }
       ],
@@ -354,39 +580,39 @@
           "version": "1.8.8",
           "function": "enigma",
           "args": {
-            "dimension": 536,
+            "dimension": 639,
             "linecolors": [
-              224,
-              233,
-              235
+              254,
+              225,
+              224
             ],
             "bgcolor": [
-              9,
-              4,
-              10
+              13,
+              15,
+              11
             ],
             "circle1": [
-              102,
-              148,
-              255
+              29,
+              255,
+              82
             ],
             "circle2": [
-              102,
-              148,
-              255
+              29,
+              255,
+              82
             ],
             "expected_option": [
               "shimmering_rotation",
               "pulsing_in_out"
             ],
             "mirror_x": true,
-            "rotate_deg": 90
+            "rotate_deg": 180
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:5",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:5",
         "transforms": {
           "mirror_x": true,
-          "rotate_deg": 90
+          "rotate_deg": 180
         },
         "answer_space": {},
         "validation": {
@@ -409,13 +635,73 @@
       }
     },
     {
-      "challenge_id": "cd3359c51f8706f1196cab06",
+      "challenge_id": "87ae4f691429850d81948ed6",
+      "category": "Eyecolour",
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/7a7f3bd0a0bb24b077e7f08d.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "eyecolour",
+          "args": {
+            "alpha": 0.8377206055433442,
+            "beta": 0.20248477964872524,
+            "M": 28,
+            "luminance": 0.6276596168140097,
+            "saturation": 0.9700876498480528,
+            "colors": [
+              20,
+              170,
+              80
+            ],
+            "source_image": {
+              "folder": "eyecolour",
+              "file": "nat.jpg",
+              "sidecar": "nat.json"
+            },
+            "induced_option": "green_hazel",
+            "mirror_x": false,
+            "rotate_deg": 0
+          }
+        },
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:6",
+        "transforms": {
+          "mirror_x": false,
+          "rotate_deg": 0
+        },
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "option_in": [
+            "green_hazel"
+          ]
+        },
+        "fail_rules": {
+          "option_in": [
+            "pure_gray"
+          ]
+        }
+      }
+    },
+    {
+      "challenge_id": "972a9be0aea215277bc5d4cc",
       "category": "Footsteps",
       "media_type": "animated",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/324ecfee556bd9298d09ddc4.gif",
+          "url": "/assets/952714dd15e67e3649961137.gif",
           "label": null
         }
       ],
@@ -424,17 +710,17 @@
           "version": "1.8.8",
           "function": "footsteps",
           "args": {
-            "speed": 2,
-            "strip_width": 16,
-            "block_width": 45,
-            "block_height": 22,
-            "y_yellow": 116,
-            "y_blue": 266,
-            "canvas_height": 360,
-            "canvas_width": 512
+            "speed": 3,
+            "strip_width": 13,
+            "block_width": 51,
+            "block_height": 17,
+            "y_yellow": 80,
+            "y_blue": 352,
+            "canvas_height": 413,
+            "canvas_width": 510
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:7",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:7",
         "transforms": {},
         "answer_space": {},
         "validation": {
@@ -457,13 +743,13 @@
       }
     },
     {
-      "challenge_id": "3bebf623a3883540e6ba4c76",
+      "challenge_id": "2b00091092d99a829f2a0eb1",
       "category": "Grids2",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/324149e08de9490bcc37f185.png",
+          "url": "/assets/05af5e93860bfa3f34f2d13b.png",
           "label": null
         }
       ],
@@ -472,24 +758,24 @@
           "version": "1.8.8",
           "function": "grids2",
           "args": {
-            "line_width": 5,
+            "line_width": 3,
             "line_color": [
-              122,
-              166,
-              147
+              105,
+              128,
+              117
             ],
-            "fill_color": 249,
+            "fill_color": 226,
             "fixation_xy": [
-              264,
-              113
+              481,
+              175
             ],
-            "mirror_x": true,
+            "mirror_x": false,
             "rotate_deg": 270
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:8",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:8",
         "transforms": {
-          "mirror_x": true,
+          "mirror_x": false,
           "rotate_deg": 270
         },
         "answer_space": {},
@@ -514,13 +800,13 @@
       }
     },
     {
-      "challenge_id": "c9bf67e628adc5f10a39edbe",
+      "challenge_id": "39b8694e12ed1ce59de732eb",
       "category": "Whiteill",
       "media_type": "single_image",
       "assets": [
         {
           "id": "img_1",
-          "url": "/assets/ea9d1072145a855a2df4bf46.png",
+          "url": "/assets/23d065b8e9e2e8c66294d8ca.png",
           "label": null
         }
       ],
@@ -529,13 +815,13 @@
           "version": "1.8.8",
           "function": "whiteill",
           "args": {
-            "dimension": 719,
-            "bgrec1": 135,
-            "bar_a_on_dark": false,
+            "dimension": 694,
+            "bgrec1": 120,
+            "bar_a_on_dark": true,
             "illusion_predicted_side": "-"
           }
         },
-        "seed_ref": "hmac:d303e66bb094533f8fbf6e8687d35743:9",
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:9",
         "transforms": {},
         "answer_space": {},
         "validation": {
@@ -552,20 +838,57 @@
           "slider_abs_lte": 0
         }
       }
-    }
-  ],
-  "generation_failures": [
-    {
-      "category": "Chromatic",
-      "error": "Chromatic source folder has no usable images"
     },
     {
-      "category": "Eyecolour",
-      "error": "Eyecolour source folder has no usable images"
-    },
-    {
+      "challenge_id": "f2001ced1f7799db659f5e71",
       "category": "CCOB",
-      "error": "CCOB source folder has no usable images"
+      "media_type": "single_image",
+      "assets": [
+        {
+          "id": "img_1",
+          "url": "/assets/0c46ec509cfe7bca6e775df3.png",
+          "label": null
+        }
+      ],
+      "generation": {
+        "sorceress": {
+          "version": "1.8.8",
+          "function": "ccob",
+          "args": {
+            "canvas": [
+              652,
+              304
+            ],
+            "L0": 111,
+            "A": 18,
+            "w": 20,
+            "x_e": 303,
+            "polarity": "bright_left_dark_right",
+            "predicted_brighter_side": "right",
+            "source_image": {
+              "folder": "ccob",
+              "file": "vibrant-earth.jpg",
+              "sidecar": null
+            }
+          }
+        },
+        "seed_ref": "hmac:73172c131439918e8113f8a9405e28cd:10",
+        "transforms": {},
+        "answer_space": {},
+        "validation": {
+          "passed": true,
+          "attempts": 1
+        }
+      },
+      "evaluation": {
+        "pass_rules": {
+          "slider_side": "right",
+          "slider_abs_gte": 1
+        },
+        "fail_rules": {
+          "slider_abs_lte": 0
+        }
+      }
     }
   ]
 }
