@@ -32,3 +32,4 @@ __pycache__/
 # Generated images
 /illusion.png
 /illusions/
+/backend/illusion_generation/illusions/
