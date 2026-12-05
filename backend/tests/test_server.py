@@ -25,6 +25,29 @@ def challenge(challenge_id: str, category: str, option: str) -> dict:
     }
 
 
+def passing_payload(pass_rules: dict) -> dict:
+    payload: dict = {}
+    if "option_in" in pass_rules:
+        payload["option"] = pass_rules["option_in"][0]
+    if "swatch_in" in pass_rules:
+        payload["swatch"] = pass_rules["swatch_in"][0]
+    if "slider_gte" in pass_rules:
+        payload["slider"] = pass_rules["slider_gte"]
+    if "slider_abs_gte" in pass_rules:
+        payload["slider"] = max(pass_rules["slider_abs_gte"], 1)
+    if "slider_side" in pass_rules:
+        side = pass_rules["slider_side"]
+        magnitude = max(pass_rules.get("slider_abs_gte", 1), 1)
+        payload["slider"] = -magnitude if side in ("-", "left") else magnitude
+    if "panel_count_gte" in pass_rules:
+        payload["selected_panels"] = [
+            str(index) for index in range(pass_rules["panel_count_gte"])
+        ]
+    if "empty_click_count_gte" in pass_rules:
+        payload["empty_click_count"] = pass_rules["empty_click_count_gte"]
+    return payload
+
+
 class BackendTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -181,6 +204,40 @@ class BackendTests(unittest.TestCase):
             session = server.start_session(server.StartSessionRequest())
             self.assertEqual(session["status"], "in_progress")
             self.assertNotIn("evaluation", session["challenge"])
+            self.assertNotIn("generation", session["challenge"])
+
+    def test_full_session_passes_with_current_generated_manifest(self) -> None:
+        illusions_dir = server.ILLUSIONS_DIR
+        if not (illusions_dir / "manifest.json").is_file():
+            self.skipTest("Generated illusion manifest is not present")
+
+        with patch.object(server, "DATA_DIR", illusions_dir):
+            manifest_challenges = server.get_challenges()
+            challenges_by_id = {
+                challenge_spec["challenge_id"]: challenge_spec
+                for challenge_spec in manifest_challenges
+            }
+            started = server.start_session(
+                server.StartSessionRequest(total_tests=5, min_passes_required=5)
+            )
+            response = started
+            while response["status"] == "in_progress":
+                public_challenge = response["challenge"]
+                challenge_spec = challenges_by_id[public_challenge["challenge_id"]]
+                self.assertNotIn("evaluation", public_challenge)
+                self.assertNotIn("generation", public_challenge)
+                response = server.submit_session(
+                    started["session_id"],
+                    server.SubmitRequest(
+                        payload=passing_payload(
+                            challenge_spec["evaluation"]["pass_rules"]
+                        ),
+                        response_time_ms=1,
+                    ),
+                )
+
+        self.assertEqual(response["status"], "VERIFIED_HUMAN")
+        self.assertTrue(response["verification_token"])
 
     def test_rule_matching_supports_compound_and_alternative_conditions(self) -> None:
         challenge_spec = {
@@ -243,6 +300,18 @@ class BackendTests(unittest.TestCase):
         )
         self.assertTrue(
             server.evaluate_submission(whiteill_challenge, {"slider": -2})
+        )
+        chromatic_challenge = {
+            "evaluation": {
+                "pass_rules": {"swatch_in": ["C"]},
+                "fail_rules": {"swatch_in": ["A", "B", "D"]},
+            }
+        }
+        self.assertTrue(
+            server.evaluate_submission(chromatic_challenge, {"swatch": "C"})
+        )
+        self.assertFalse(
+            server.evaluate_submission(chromatic_challenge, {"swatch": "B"})
         )
 
 

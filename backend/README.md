@@ -20,7 +20,7 @@ The generated illusion catalog is loaded from `backend\illusion_generation\illus
 
 The manifest can be a list of challenge definitions or an object containing a `challenges` list. Each challenge needs `challenge_id`, `category`, and server-only `evaluation` with `pass_rules` and `fail_rules`. Client responses omit both `evaluation` and `generation` metadata; the latter can contain expected-answer hints and generator parameters.
 
-Rules support `option_in`, `option_not_in`, `option_eq`, `slider_side`, `slider_abs_gte`, `slider_abs_lte`, `slider_gte`, `slider_lte`, `slider_eq`, `selection_count_gte`, `selection_count_lte`, `selection_count_eq`, `panel_count_gte`, `empty_click_count_gte`, `none_selected`, `selection_is_empty`, `field_eq`, `field_in`, `field_not_in`, `field_gte`, `field_lte`, `field_gt`, `field_lt`, and nested `all`/`any`. Conditions in one rule object are combined with AND; use `any` for alternatives. A rule that is missing, malformed, or unrecognized does not pass.
+Rules support `option_in`, `option_not_in`, `option_eq`, `swatch_in`, `slider_side`, `slider_abs_gte`, `slider_abs_lte`, `slider_gte`, `slider_lte`, `slider_eq`, `selection_count_gte`, `selection_count_lte`, `selection_count_eq`, `panel_count_gte`, `empty_click_count_gte`, `none_selected`, `selection_is_empty`, `field_eq`, `field_in`, `field_not_in`, `field_gte`, `field_lte`, `field_gt`, `field_lt`, and nested `all`/`any`. A `swatch_in` rule reads `swatch`, `selected_swatch`, or `option` from the submitted payload. Conditions in one rule object are combined with AND; use `any` for alternatives. A rule that is missing, malformed, or unrecognized does not pass.
 
 ## Backend flow
 
@@ -61,3 +61,31 @@ flowchart TD
 - `GET /api/session/{session_id}/status`: returns progress or the final status. A `verification_token` is returned only after `VERIFIED_HUMAN`.
 
 Sessions have an absolute 15-minute TTL by default. Expired sessions are removed on session API activity, and attempts to access an expired session return `410 Gone`. Set `CAPTCHA_SESSION_TTL_SECONDS` to configure the TTL (1–86400 seconds), and `CAPTCHA_MAX_TIME_PER_TEST_SEC` to configure the server-enforced per-test ceiling (1–3600 seconds). Session data is in-memory and lost on restart; use shared persistent storage and add rate limiting at the edge for multi-worker or production deployments.
+
+## Test the flow
+
+From the repository root, run the unit and manifest-backed integration tests:
+
+```powershell
+.\backend\.venv\Scripts\python.exe -m unittest backend.tests.test_server -v
+```
+
+The manifest-backed tests load the current `illusions\manifest.json`, confirm every referenced asset exists, create a session, and submit test-only payloads that satisfy the hidden rules until the session returns `VERIFIED_HUMAN`. They also cover timeout, TTL, and the final failed-verification path.
+
+For a live HTTP smoke test, start Uvicorn using the command above, then in another PowerShell terminal:
+
+```powershell
+$base = "http://127.0.0.1:8000"
+$session = Invoke-RestMethod "$base/api/session/start" -Method Post `
+  -ContentType "application/json" -Body '{"total_tests":3,"min_passes_required":3}'
+Invoke-WebRequest "$base$($session.challenge.assets[0].url)" -UseBasicParsing
+
+$body = '{"payload":{},"response_time_ms":1}'
+1..3 | ForEach-Object {
+  $result = Invoke-RestMethod "$base/api/session/$($session.session_id)/submit" `
+    -Method Post -ContentType "application/json" -Body $body
+}
+Invoke-RestMethod "$base/api/session/$($session.session_id)/status"
+```
+
+The empty payloads intentionally fail, so the final status should be `VERIFICATION_FAILED`. Use the automated manifest-backed test to exercise a successful verification without exposing the answer rules to the client.

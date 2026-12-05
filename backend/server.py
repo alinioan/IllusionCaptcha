@@ -232,6 +232,11 @@ def _matches_rule(payload: dict[str, Any], rules: dict[str, Any]) -> bool:
             if option != expected:
                 return False
             continue
+        if key == "swatch_in":
+            swatch = payload.get("swatch", payload.get("selected_swatch", option))
+            if not isinstance(expected, list) or swatch not in expected:
+                return False
+            continue
         if key in ("slider_abs_gte", "slider_abs_lte", "slider_gte", "slider_lte", "slider_eq"):
             number = _number_from_payload(payload)
             if (
