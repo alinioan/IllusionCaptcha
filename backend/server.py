@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -35,6 +35,14 @@ if not 1 <= SESSION_TTL_SECONDS <= 86400:
 app = FastAPI(title="Perceptual Illusion CAPTCHA API")
 _sessions: dict[str, "Session"] = {}
 _sessions_lock = threading.Lock()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class ManifestError(Exception):
