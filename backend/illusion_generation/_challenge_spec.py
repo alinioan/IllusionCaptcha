@@ -23,7 +23,7 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
                                      ("none", "None of them"))
         shuffle_options = False
     elif category == "CafeWall":
-        prompt = "Look at the two highlighted lines. Where do they look closest together?"
+        prompt = "Look at the two tinted mortar lines. Where do they look closest together?"
         input_type = "single_select"
         config["options"] = _options(("left", "At the left end"), ("right", "At the right end"),
                                      ("same", "The same all along"))

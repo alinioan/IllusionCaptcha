@@ -370,8 +370,9 @@ def _validate_media(category: str, args: dict, path: Path) -> None:
     if category == "Footsteps" and args["canvas_width"] % args["speed"]:
         raise InvalidAsset("Footsteps canvas width must be a multiple of the speed")
     if category == "CafeWall":
-        dark, mortar, light = args["dark"], args["mortar"], args["light"]
-        if not (dark < light < mortar if args["twin"] else dark < mortar < light):
+        dark, mortar, light = args["dark_rgb"], args["mortar"], args["light_rgb"]
+        if not (max(dark) < min(light) and max(light) < mortar if args["twin"]
+                else max(dark) < mortar < min(light)):
             raise InvalidAsset("CafeWall mortar luminance does not match the recorded variant")
     with Image.open(path) as image:
         expected_format = "GIF" if path.suffix == ".gif" else "PNG"
@@ -405,12 +406,15 @@ def _validate_media(category: str, args: dict, path: Path) -> None:
                     raise InvalidAsset("KineticCamouflage uses colors outside the shared palette")
         elif category == "CafeWall":
             pixels = np.asarray(image)
-            margin = args["marker_margin"]
-            for line in args["highlighted_lines"]:
-                width = args["mortar_width"]
-                y = line * args["row_height"] - width // 2
-                if not (pixels[y:y + width, margin:] == args["mortar"]).all():
-                    raise InvalidAsset("CafeWall highlighted mortar must remain horizontal and unaltered")
+            width = args["mortar_width"]
+            highlight = args["highlight_rgb"]
+            if args["twin"] and comparisons.relative_luminance(highlight) <= comparisons.relative_luminance(args["light_rgb"]):
+                raise InvalidAsset("CafeWall tinted twin mortar must be brighter than the light bricks")
+            for line, centre in enumerate(args["mortar_centres"][1:-1], 1):
+                top = centre - width // 2
+                color = highlight if line in args["highlighted_lines"] else (args["mortar"],) * 3
+                if not (pixels[top:top + width] == color).all():
+                    raise InvalidAsset("CafeWall mortar must remain horizontal and match its recorded color")
         elif category == "Footsteps":
             if image.n_frames != args["canvas_width"] // args["speed"]:
                 raise InvalidAsset("Footsteps loops must contain one complete pass of the bars")

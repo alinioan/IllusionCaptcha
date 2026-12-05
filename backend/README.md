@@ -22,7 +22,7 @@ python generate_assets.py --count 4 --fail-on-missing-sources
 
 By default the generator writes `illusions/manifest.json` and `illusions/assets/` relative to the working directory. Use `--categories Blackhole CafeWall Enigma Footsteps DakinPexc` to generate comparisons only. Use `--out` and `--manifest` to direct a preview batch to a separate location, since each CLI run writes a complete catalog for its requested categories.
 
-The comparison layouts use two columns. Blackhole and Enigma panels are 512×512, Footsteps loops are 504×288, and DakinPexc panels are 480×480. Sorceress provides the compatible base stimuli. The generator aligns and labels the panels and builds the controls. The active [technical specification](../.dev/perceptual_illusion_captcha_specification_claud.md) lists all 11 categories, their scoring, and source requirements.
+The comparison layouts use two columns. Blackhole panels are 640×640, Enigma panels are 512×512, Footsteps loops are 504×288, and DakinPexc panels are 480×480. Sorceress provides the compatible base stimuli. The generator aligns and labels the panels and builds the controls. The active [technical specification](../.dev/perceptual_illusion_captcha_specification.md) lists all 11 categories, their scoring, and source requirements.
 
 ## Catalog and media
 

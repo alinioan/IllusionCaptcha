@@ -44,71 +44,100 @@ def _panels(size: tuple[int, int], noun: str, args: dict) -> Image.Image:
 
 
 def blackhole(rng: np.random.Generator, work: Path) -> tuple[Image.Image, dict]:
-    size = 512
-    native_size = 1024
-    spacing = int(rng.integers(30, 40))
-    dot_radius = int(rng.integers(5, 8))
-    phase = [int(value) for value in rng.integers(0, spacing, size=2)]
-    dark = int(rng.integers(12, 27))
-    settings = {"dimensions": (native_size, native_size), "circle_size": int(rng.integers(8, 12)),
-                "circle_color": (dark,) * 3, "shape": None, "kill": True}
+    size = 640
+    dark = int(rng.integers(0, 11))
+    radius = int(rng.integers(7, 10))
+    frequency = int(rng.integers(3, 5))
+    settings = {"dimensions": (size, size), "circle_size": radius, "circle_color": (dark,) * 3,
+                "shape": "circle", "frequency": frequency, "kill": False}
     output = work / "blackhole"
     sc.blackhole(outputname=str(output), **settings)
     with Image.open(output.with_suffix(".png")) as image:
-        gradient = np.asarray(image.convert("L").resize((size, size), Image.Resampling.LANCZOS))
+        target = np.asarray(image.convert("L"))
+    clean = work / "blackhole_gradient"
+    sc.blackhole(outputname=str(clean), **{**settings, "shape": None, "kill": True})
+    with Image.open(clean.with_suffix(".png")) as image:
+        gradient = np.asarray(image.convert("L"))
+
+    # Sorceress's dots are darker than every pixel of its undotted gradient.
+    lattice = target == dark
     brightness = np.clip((gradient.astype(float) - dark) / (255 - dark), 0, 1)
-    # Derive both controls from the same gradient and return the inverted rim to white.
     reverse = 1 - np.clip(brightness / 0.84, 0, 1) + np.clip((brightness - 0.84) / 0.16, 0, 1)
-    layers = {"illusion": gradient, "flat_dark": np.where(brightness < 0.5, dark, 255).astype(np.uint8),
-              "reversed_gradient": np.rint(dark + (255 - dark) * reverse).astype(np.uint8)}
+    flat = np.where(brightness < 0.2, dark, 255).astype(np.uint8)
+    reversed_gradient = np.rint(dark + (255 - dark) * reverse).astype(np.uint8)
+    layers = {"illusion": target, "flat_dark": np.where(lattice, dark, flat),
+              "reversed_gradient": np.where(lattice, dark, reversed_gradient)}
     args = _ordered_roles(rng, list(layers), "panel", 0.25)
     canvas = _panels((size, size), "Panel", args)
-    lattice = Image.new("L", (size, size))
-    draw = ImageDraw.Draw(lattice)
-    for y in range(phase[1] - spacing, size + dot_radius, spacing):
-        for x in range(phase[0] - spacing, size + dot_radius, spacing):
-            draw.ellipse((x - dot_radius, y - dot_radius, x + dot_radius, y + dot_radius), fill=255)
     for role, origin in zip(args["panel_order"], args["panel_origins"]):
-        panel = Image.fromarray(layers[role]).convert("RGB")
-        panel.paste((dark,) * 3, mask=lattice)
-        canvas.paste(panel, origin)
-    return canvas, {**args, "lattice_spacing": spacing, "lattice_phase": phase,
-                    "dot_radius": dot_radius, "dark": dark, "library_args": settings}
+        canvas.paste(Image.fromarray(layers[role]).convert("RGB"), origin)
+    return canvas, {**args, "lattice_spacing": radius * frequency, "lattice_phase": [0, 0],
+                    "dot_radius": radius, "dark": dark, "library_args": settings}
+
+
+def relative_luminance(rgb: tuple[int, int, int] | list[int]) -> float:
+    srgb = np.asarray(rgb, dtype=float) / 255
+    linear = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
+    return float(linear @ [0.2126, 0.7152, 0.0722])
+
+
+def tint_cafewall_mortar(field: Image.Image, centres: list[int], width: int,
+                       twin: bool) -> tuple[int, int, int]:
+    # Keep the gray-line tint close to the gray mortar's luminance. For twins,
+    # use a pale tint that stays brighter than the light bricks.
+    color = (215, 255, 200) if twin else (34, 142, 176)
+    for centre in centres:
+        top = centre - width // 2
+        field.paste(color, (0, top, field.width, top + width))
+    return color
 
 
 def cafewall(rng: np.random.Generator, work: Path) -> tuple[Image.Image, dict]:
-    width, height = 960, 640
-    row_height, mortar_width, normal_mortar = 80, 5, 128
-    dark, light = int(rng.integers(23, 38)), int(rng.integers(191, 212))
+    width, row_count = 800, 9
+    source_row_height = 80
+    row_heights = rng.permutation((50, 52, 54, 55, 56, 57, 58, 60, 62)).tolist()
+    mortar_centres = [0, *np.cumsum(row_heights).tolist()]
+    mortar_width, normal_mortar = 5, 128
     twin = bool(rng.integers(4) == 0)
-    mortar = int(rng.integers(248, 256)) if twin else normal_mortar
-    row = int(rng.integers(1, 7))
+    dark = int(rng.integers(0, 13))
+    light = int(rng.integers(190, 211) if twin else rng.integers(241, 256))
+    tints = ((16, 5, -12), (13, -7, 9), (-14, 6, 14), (-9, 14, -5))
+    tint = tints[int(rng.integers(len(tints)))]
+    dark_rgb = tuple(max(0, dark + shift // 2) for shift in tint)
+    light_rgb = tuple(min(255, light + shift) for shift in tint)
+    mortar = 255 if twin else normal_mortar
+    row = int(rng.integers(1, row_count - 1))
     mirror = bool(rng.integers(2))
+    crop_width = int(rng.integers(672, 729))
     crop_x = int(rng.integers(0, 161))
-    settings = {"dimension": 1120, "resize": False, "brickcolor": (light,) * 3, "bgcolor": (dark,) * 3}
+    # Sorceress passes these colors directly to OpenCV in BGR order.
+    settings = {"dimension": 1120, "resize": False, "brickcolor": light_rgb[::-1], "bgcolor": dark_rgb[::-1]}
     output = work / "cafewall"
     sc.cafeWall(str(output), **settings)
-    crop = (crop_x, 0, crop_x + width, height)
+    crop = (crop_x, 0, crop_x + crop_width, row_count * source_row_height)
     with Image.open(output.with_suffix(".png")) as image:
-        pixels = np.array(image.crop(crop).convert("L"))
-    pixels[pixels == normal_mortar] = mortar
+        pixels = np.array(image.crop(crop).convert("RGB"))
+    # Trim the brick interiors while preserving the original mortar on both edges.
+    rows = pixels.reshape(row_count, source_row_height, crop_width, 3)
+    shortened = [np.concatenate((strip[:pitch // 2], strip[-(pitch - pitch // 2):]))
+                 for strip, pitch in zip(rows, row_heights)]
+    pixels = np.concatenate(shortened)
+    if twin:
+        pixels[(pixels == normal_mortar).all(axis=2)] = mortar
     if mirror:
         pixels = pixels[:, ::-1]
 
     # Sorceress shifts every odd row right relative to its neighbors.
     narrower_left = bool(row % 2) != mirror
     correct = "same" if twin else ("left" if narrower_left else "right")
-    marker_margin = 42
-    canvas = Image.new("RGB", (width + marker_margin, height), (31, 37, 49))
-    canvas.paste(Image.fromarray(pixels).convert("RGB"), (marker_margin, 0))
-    draw = ImageDraw.Draw(canvas)
-    for line in (row, row + 1):
-        y = line * row_height
-        draw.polygon(((10, y - 9), (10, y + 9), (32, y)), fill=(247, 185, 75))
-    return canvas, {"correct_option": correct, "twin": twin, "highlighted_row": row,
+    field = Image.fromarray(pixels).resize((width, mortar_centres[-1]), Image.Resampling.NEAREST)
+    highlight_rgb = tint_cafewall_mortar(field, mortar_centres[row:row + 2], mortar_width, twin)
+    return field, {"correct_option": correct, "twin": twin, "highlighted_row": row,
                     "highlighted_lines": [row, row + 1], "mirror_x": mirror, "crop": list(crop),
-                    "row_height": row_height, "mortar_width": mortar_width, "dark": dark, "light": light,
-                    "mortar": mortar, "marker_margin": marker_margin, "library_args": settings,
+                    "row_heights": row_heights, "mortar_centres": mortar_centres,
+                    "source_row_height": source_row_height, "horizontal_scale": width / crop_width,
+                    "mortar_width": mortar_width, "dark_rgb": dark_rgb, "light_rgb": light_rgb,
+                    "mortar": mortar, "highlight_rgb": highlight_rgb, "library_args": settings,
                     "answer_space": {"chance_baseline": 1 / 3}}
 
 

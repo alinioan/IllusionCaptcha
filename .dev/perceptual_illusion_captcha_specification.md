@@ -39,7 +39,7 @@ See [the backend README](../backend/README.md) for regeneration, API payloads, a
   "assets": [
     { "id": "img_1", "url": "/assets/095ee9006f57f799f5b32547.png", "label": null }
   ],
-  "prompt": "Look at the two highlighted lines. Where do they look closest together?",
+  "prompt": "Look at the two tinted mortar lines. Where do they look closest together?",
   "instruction_hint": "Answer based on your first visual impression.",
   "input_type": "single_select",
   "input_config": {
@@ -81,7 +81,7 @@ Each category below specifies the **Media Format**, **User Prompt**, **Input Typ
 
 #### 1a. Which one opens up?
 
-* **Media:** One PNG with three labeled 512×512 panels in two columns, with the third centred below. All three share the same dot lattice. One has the dark gradient hole. The controls have a flat dark centre and a reversed light-to-dark gradient. Panel order is seeded and shuffled.
+* **Media:** One PNG with three labeled 640×640 panels in two columns, with the third centred below. All three share the Sorceress dot lattice. The target uses the native Sorceress gradient and dots. The controls have a flat dark centre and a reversed light-to-dark gradient. Panel order is seeded and shuffled.
 * **Prompt:** *"Look at the middle of each panel for about 2 seconds. Which panel's centre seems to open up or move the most?"*
 * **Input type:** `single_select` with `panel_1`, `panel_2`, `panel_3`, or `none` ("None of them").
 * **PASS:** Select the gradient-hole panel. **FAIL:** Select either control or "None of them."
@@ -93,8 +93,8 @@ Each category below specifies the **Media Format**, **User Prompt**, **Input Typ
 
 #### 2b. Where is the gap narrowest?
 
-* **Media:** One PNG of offset light and dark tiles. Two adjacent mortar lines bounding a seeded random interior row are indicated by markers outside the tiles. The tile field can be mirrored horizontally. About one in four generated items is a **twin** with mortar brighter than the light tiles, intended to make the lines appear parallel.
-* **Prompt:** *"Look at the two highlighted lines. Where do they look closest together?"*
+* **Media:** One PNG with an 800×504 field of subtly tinted Sorceress tiles separated by 5 px mortar. Bricks are stretched horizontally by about 10–19%. Seeded row pitches vary from 50 to 62 px, averaging 56 px. The two selected mortar lines have a blue-green tint close in brightness to the gray mortar. The tile field can be mirrored horizontally. About one in four generated items is a **twin** whose white and pale green mortar stay brighter than the light tiles.
+* **Prompt:** *"Look at the two tinted mortar lines. Where do they look closest together?"*
 * **Input type:** `single_select` with `left` ("At the left end"), `right` ("At the right end"), or `same` ("The same all along").
 * **PASS:** Select the predicted narrow end for the highlighted row, accounting for mirroring. For a twin, select "The same all along." **FAIL:** Any other selection.
 * **Chance baseline:** `q = 1/3` (about `0.33`) for uniform random selection among three choices.
@@ -229,8 +229,8 @@ The recognized extensions are `.png`, `.jpg`, and `.jpeg`. The generator ignores
 
 | Category | Renderer and composition | Private scoring data |
 | --- | --- | --- |
-| Blackhole | `sorceress.blackhole` renders the base gradient. The wrapper derives flat and reversed controls and stamps one shared lattice over all three. | `panel_order`, `correct_option` |
-| CafeWall | `sorceress.cafeWall` renders the tile field. The wrapper crops, mirrors, and marks two adjacent lines. A seeded draw selects the bright-mortar twin at a 25% rate. | `highlighted_row`, `highlighted_lines`, `mirror_x`, `twin`, `correct_option` |
+| Blackhole | `sorceress.blackhole` renders the target at native size, including its circular dot lattice. The wrapper derives flat and reversed controls using a second render with dots suppressed, then copies the target's dot positions into both controls. | `panel_order`, `correct_option` |
+| CafeWall | `sorceress.cafeWall` renders a seeded tint with gray mortar at level 128. The wrapper stretches horizontally, trims the row interiors to varied heights, mirrors, and tints the two lines bordering the selected row. A seeded draw selects the white-mortar twin at a 25% rate. | `highlighted_row`, `highlighted_lines`, `highlight_rgb`, `mortar_centres`, `mirror_x`, `twin`, `correct_option` |
 | Chromatic | `sorceress.chromatic` produces the fixed CMCCAT2000 and grayscale frames. The wrapper adds four three-color palettes and preserves their exact RGBs through GIF encoding. | `swatch_roles`, `option_order` |
 | DakinPexc | `sorceress.dakinPex` renders the four panels. The wrapper checks target pixels, can introduce a single control, and shuffles their positions. | `panel_positions`, `illusion_panels`, `control_panels` |
 | Dotill | `sorceress.dotill` renders the grid. The wrapper numbers nine existing dots without covering them. | `zone_positions` |
@@ -258,6 +258,21 @@ Submit single choices as `{"option":"panel_1"}` and Enigma multi-selections as `
 ### 6.7 Calibration and monitoring
 
 Measure human success and false rejects for each category before production. Calibrate the Café Wall direction and twin behavior, the brightness comparisons, and the control panels separately. Track pass rates by renderer settings. For varying per-category chance baselines, calculate session-level chance from the individual probabilities of the selected categories and the required pass count.
+
+#### Additional parameters to pilot
+
+| Category | Candidate variation | Scoring invariant |
+| --- | --- | --- |
+| Blackhole | Shift the dot lattice phase using a common crop. | Keep the lattice identical across all three panels. |
+| Chromatic | Expand the source set across lighting and color palettes. | Keep the adaptation settings fixed and verify rendered swatches against the manifest. |
+| DakinPexc | Vary the surrounding checker contrast within each panel. | Equal targets retain identical RGB values except in a designated control. |
+| Dotill | Vary dot-to-grid contrast within a visible range. | Numbered targets remain on actual rendered intersections. |
+| Enigma | Rotate the complete pattern and both controls together. | Related spoke and ring layers stay aligned across panels. |
+| Footsteps | Vary stripe phase and the gray levels of the two plain backgrounds. | All three loops retain the same bar trajectories, colors, and timing. |
+| Grids2 | Test modest changes in grid-to-circle contrast. | Preserve the circles and the visible fixation cross. |
+| Whiteill | Vary stripe luminance while keeping a clear contrast order. | Both marked bars retain the same RGB value. |
+| CCOB | Vary the strength of the photographic texture. | Preserve equal outer plateaus and the recorded edge polarity. |
+| KineticCamouflage | Add stipple palettes matched for contrast. | Use the same palette for the silhouette and background and preserve distractor clearance. |
 
 ---
 
