@@ -1,144 +1,102 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { TEST_DEFINITIONS } from './config/testDefinitions';
 import { ChallengeWorkspace } from './components/challenge/ChallengeWorkspace';
 import { ChallengeDefinition, ChallengeResponsePayload } from './types/challenge.types';
-import { evaluateMockResponse, MockEvaluationResult } from './utils/evaluator';
-import { AgentBadge, AgentVerdict } from './components/common/AgentBadge';
-import { classifyAgentVerdict, VerdictDecision } from './utils/agentClassifier';
+import {
+    mapBackendChallengeToDefinition,
+    SessionResponse,
+    startNewSession,
+    submitSessionAnswer,
+} from './services/captchaApi';
+import verifiedImg from './images/human.png';
+import unverifiedImg from './images/robot.png';
 
-interface SubmissionRecord {
-    id: string;
-    challengeId: string;
-    category: string;
-    verdictKind: AgentVerdict;
-    confidence: number;
-    reasons: string[];
-    responseTimeMs: number;
-    payload: ChallengeResponsePayload;
-    evaluation: MockEvaluationResult;
-}
-
-function shuffleChallenges(items: ChallengeDefinition[]): ChallengeDefinition[] {
-    const copy = [...items];
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
-}
+const SESSION_TOTAL_TESTS = 5;
+const SESSION_MIN_PASSES = 4;
 
 export function App() {
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [lastSubmission, setLastSubmission] = useState<ChallengeResponsePayload | null>(null);
-    const [showAccessibility, setShowAccessibility] = useState(false);
-    const [pressedNav, setPressedNav] = useState<'prev' | 'next' | null>(null);
-    const [lastEvaluation, setLastEvaluation] = useState<MockEvaluationResult | null>(null);
-    const [lastVerdict, setLastVerdict] = useState<VerdictDecision | null>(null);
-    const [submissionsHistory, setSubmissionsHistory] = useState<SubmissionRecord[]>([]);
+    const [session, setSession] = useState<SessionResponse | null>(null);
+    const [isStartingSession, setIsStartingSession] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [apiError, setApiError] = useState<string | null>(null);
+    const [imgError, setImgError] = useState(false);
 
-    // Se amestecă automat o singură dată la încărcarea / reîncărcarea aplicației
-    const orderedChallenges = useMemo(() => {
-        return shuffleChallenges(TEST_DEFINITIONS);
+    const [showAccessibility, setShowAccessibility] = useState(false);
+    const [pressedNewSession, setPressedNewSession] = useState(false);
+
+    const initSession = useCallback(async () => {
+        setIsStartingSession(true);
+        setApiError(null);
+        setImgError(false);
+        setPressedNewSession(true);
+        window.setTimeout(() => setPressedNewSession(false), 180);
+
+        try {
+            const started = await startNewSession({
+                totalTests: SESSION_TOTAL_TESTS,
+                minPassesRequired: SESSION_MIN_PASSES,
+            });
+            setSession(started);
+        } catch (err) {
+            setApiError(
+                err instanceof Error ? err.message : 'Nu s-a putut inițializa sesiunea.'
+            );
+        } finally {
+            setIsStartingSession(false);
+        }
     }, []);
 
-    const totalChallenges = orderedChallenges.length;
-    const currentChallenge = orderedChallenges[currentIndex];
-
-    const triggerNavFeedback = (dir: 'prev' | 'next') => {
-        setPressedNav(dir);
-        window.setTimeout(() => {
-            setPressedNav((prev) => (prev === dir ? null : prev));
-        }, 150);
-    };
-
-    const goToPrev = useCallback(() => {
-        if (totalChallenges === 0) return;
-        triggerNavFeedback('prev');
-        setCurrentIndex((prev) => (prev > 0 ? prev - 1 : totalChallenges - 1));
-    }, [totalChallenges]);
-
-    const goToNext = useCallback(() => {
-        if (totalChallenges === 0) return;
-        triggerNavFeedback('next');
-        setCurrentIndex((prev) => (prev < totalChallenges - 1 ? prev + 1 : 0));
-    }, [totalChallenges]);
-
     useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            const target = e.target as HTMLElement | null;
-            if (
-                target &&
-                (target.tagName === 'INPUT' ||
-                    target.tagName === 'TEXTAREA' ||
-                    target.tagName === 'SELECT' ||
-                    target.isContentEditable)
-            ) {
-                return;
-            }
+        void initSession();
+    }, [initSession]);
 
-            if (e.key === 'ArrowLeft') {
-                e.preventDefault();
-                goToPrev();
-            } else if (e.key === 'ArrowRight') {
-                e.preventDefault();
-                goToNext();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [goToPrev, goToNext]);
-
-    const handleSubmission = (payload: ChallengeResponsePayload) => {
-        const challengeDef =
-            orderedChallenges.find((item) => item.id === payload.challengeId) ?? currentChallenge;
-        const mockResult = evaluateMockResponse(payload, challengeDef);
-
-        const decision = classifyAgentVerdict({
-            payload,
-            evaluation: {
-                passed: mockResult.verdict === 'PASS',
-                score: mockResult.verdict === 'PASS' ? 1 : mockResult.verdict === 'FAIL' ? 0.15 : 0,
-                reason: mockResult.reason,
-            },
-            recentAnswers: submissionsHistory.map((item) => ({
-                challengeId: item.challengeId,
-                category: item.category,
-                answer: item.payload.answer,
-                responseTimeMs: item.responseTimeMs,
-            })),
+    const currentChallenge: ChallengeDefinition | null = useMemo(() => {
+        if (!session?.challenge || session.status !== 'in_progress') {
+            return null;
+        }
+        return mapBackendChallengeToDefinition(session.challenge, {
+            current: session.current_test,
+            total: session.total_tests,
         });
+    }, [session]);
 
-        const responseTimeMs =
-            payload.telemetry?.response_time_ms ?? mockResult.responseTimeMs ?? 0;
+    const handleSubmission = async (payload: ChallengeResponsePayload) => {
+        if (!session?.session_id || isSubmitting) return;
 
-        const record: SubmissionRecord = {
-            id: `${payload.challengeId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            challengeId: payload.challengeId,
-            category: payload.category,
-            verdictKind: decision.verdict,
-            confidence: decision.confidence,
-            reasons: decision.reasons,
-            responseTimeMs,
-            payload,
-            evaluation: mockResult,
-        };
+        setIsSubmitting(true);
+        setApiError(null);
 
-        setLastSubmission(payload);
-        setLastEvaluation(mockResult);
-        setLastVerdict(decision);
-        setSubmissionsHistory((prev) => [record, ...prev]);
-
-        if (currentIndex < totalChallenges - 1) {
-            setCurrentIndex((prev) => prev + 1);
+        try {
+            const updatedSession = await submitSessionAnswer(session.session_id, payload);
+            setSession(updatedSession);
+        } catch (err) {
+            setApiError(
+                err instanceof Error ? err.message : 'Eroare la trimiterea răspunsului.'
+            );
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
-    if (!currentChallenge) return null;
+    const isVerified = session?.status === 'VERIFIED_HUMAN';
+    const progressCurrent = session
+        ? session.status === 'in_progress'
+            ? session.current_test
+            : session.total_tests
+        : 0;
+    const progressTotal = session?.total_tests ?? SESSION_TOTAL_TESTS;
+    const headerCategoryLabel = currentChallenge
+        ? currentChallenge.category
+        : session?.status === 'VERIFIED_HUMAN'
+            ? 'Verified'
+            : session?.status === 'VERIFICATION_FAILED'
+                ? 'Neverificat'
+                : 'Sesiune';
+
+    const finalImageUrl = isVerified ? verifiedImg : unverifiedImg;
 
     return (
         <div className="min-h-screen bg-[#F4F5FA] px-4 py-8 text-slate-900">
-            {/* Top Navbar cu Logo și pilulă de progres */}
+            {/* Top Navbar cu Logo, progres sesiune și buton pentru sesiune nouă */}
             <div className="mx-auto mb-7 flex max-w-6xl flex-wrap items-center justify-between gap-4 px-1">
                 <header className="flex items-center">
                     <h1 className="flex items-center gap-3 text-xl font-extrabold tracking-widest text-slate-900">
@@ -168,152 +126,107 @@ export function App() {
                     </h1>
                 </header>
 
-                {/* Pilulă de navigare cu tentă cromatică discretă */}
-                <div className="mr-28 inline-flex items-center gap-3.5 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-white via-indigo-50/45 to-cyan-50/40 px-3 py-1.5 shadow-[0_2px_10px_-3px_rgba(79,70,229,0.12)]">
-                    <button
-                        type="button"
-                        onClick={goToPrev}
-                        aria-label="Iluzia anterioară"
-                        className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm font-bold transition-all ${
-                            pressedNav === 'prev'
-                                ? 'scale-90 border-indigo-600 bg-indigo-600 text-white shadow-inner'
-                                : 'border-slate-200/90 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 active:scale-95'
-                        }`}
-                    >
-                        &lt;
-                    </button>
-
+                {/* Pilulă de sesiune + buton de generare a unei sesiuni noi */}
+                <div className="mr-28 inline-flex items-center gap-3 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-white via-indigo-50/45 to-cyan-50/40 px-3.5 py-1.5 shadow-[0_2px_10px_-3px_rgba(79,70,229,0.12)]">
                     <div className="tabular-nums-ui min-w-[184px] text-center">
                         <span className="text-xs font-semibold text-slate-600">
-                            {currentIndex + 1} / {totalChallenges}
+                            {progressCurrent} / {progressTotal}
                         </span>
                         <span className="mx-2 text-cyan-500">•</span>
                         <span className="text-sm font-bold text-indigo-700">
-                            {currentChallenge.category}
+                            {headerCategoryLabel}
                         </span>
                     </div>
 
                     <button
                         type="button"
-                        onClick={goToNext}
-                        aria-label="Următoarea iluzie"
-                        className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm font-bold transition-all ${
-                            pressedNav === 'next'
-                                ? 'scale-90 border-indigo-600 bg-indigo-600 text-white shadow-inner'
-                                : 'border-slate-200/90 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 active:scale-95'
+                        onClick={() => void initSession()}
+                        disabled={isStartingSession || isSubmitting}
+                        className={`rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-[0_2px_8px_-2px_rgba(79,70,229,0.35)] transition-all hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 active:bg-indigo-800 ${
+                            pressedNewSession ? 'scale-95' : ''
                         }`}
                     >
-                        &gt;
+                        {isStartingSession ? 'Se încarcă...' : 'Sesiune nouă'}
                     </button>
                 </div>
             </div>
 
-            {/* Spațiul principal Stânga (Întrebări) / Dreapta (Imagini) */}
-            <ChallengeWorkspace
-                challenge={currentChallenge}
-                onSubmit={handleSubmission}
-                onOpenAccessibilityFallback={() => setShowAccessibility(true)}
-            />
-
-            {/* Afișare evaluare mock și payload trimis pentru ultimul răspuns */}
-            {lastEvaluation && (
-                <div className="mx-auto mt-6 max-w-6xl rounded-2xl border border-slate-200/90 bg-white p-4 text-xs shadow-[0_6px_24px_-10px_rgba(15,23,42,0.07)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="font-bold text-slate-800">
-                                Mock Server Evaluation — {lastEvaluation.category}
-                            </span>
-
-                            {lastVerdict && (
-                                <AgentBadge
-                                    kind={lastVerdict.verdict}
-                                    label={`${lastVerdict.verdict === 'human' ? 'Human' : 'AI'} • ${lastVerdict.confidence}%`}
-                                />
-                            )}
-                        </div>
-
-                        <span
-                            className={`rounded-xl px-2.5 py-0.5 font-bold ${
-                                lastEvaluation.verdict === 'PASS'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : lastEvaluation.verdict === 'FAIL'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-amber-100 text-amber-800'
-                            }`}
+            {/* Mesaj de eroare API */}
+            {apiError && (
+                <div className="mx-auto mb-6 max-w-6xl rounded-2xl border border-rose-200 bg-white p-4 text-xs text-rose-800 shadow-[0_4px_18px_-8px_rgba(15,23,42,0.06)]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="font-bold">Eroare conexiune backend: {apiError}</span>
+                        <button
+                            type="button"
+                            onClick={() => void initSession()}
+                            className="rounded-xl bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-700"
                         >
-                            {lastEvaluation.verdict}
-                        </span>
+                            Reîncearcă sesiunea
+                        </button>
                     </div>
-
-                    <p className="mt-2 text-slate-600">{lastEvaluation.reason}</p>
-
-                    {lastVerdict && lastVerdict.reasons.length > 0 && (
-                        <p className="mt-1 text-slate-500">
-                            Semnale AI/Human: {lastVerdict.reasons.join(' • ')}
-                        </p>
-                    )}
-
-                    <p className="tabular-nums-ui mt-1 text-slate-400">
-                        Time: {lastEvaluation.responseTimeMs} ms | Flag: {lastEvaluation.telemetryFlag}
-                    </p>
-
-                    {lastSubmission && (
-                        <pre className="mt-3 overflow-x-auto rounded-xl bg-slate-900 p-3 text-emerald-400">
-                            {JSON.stringify(lastSubmission, null, 2)}
-                        </pre>
-                    )}
                 </div>
             )}
 
-            {/* Istoric răspunsuri cu badge 2D AI / Human după fiecare răspuns trimis */}
-            {submissionsHistory.length > 0 && (
-                <div className="mx-auto mt-5 max-w-6xl space-y-2.5">
-                    <div className="flex items-center justify-between px-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                            Răspunsuri trimise ({submissionsHistory.length})
-                        </span>
-                    </div>
-
-                    {submissionsHistory.map((item) => (
-                        <div
-                            key={item.id}
-                            className="rounded-2xl border border-slate-200/90 bg-white px-4 py-3 text-xs shadow-[0_4px_18px_-8px_rgba(15,23,42,0.06)]"
-                        >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2.5">
-                                    <span className="font-bold text-slate-800">{item.category}</span>
-                                    <AgentBadge
-                                        kind={item.verdictKind}
-                                        label={`${item.verdictKind === 'human' ? 'Human' : 'AI'} • ${item.confidence}%`}
-                                    />
-                                    <span
-                                        className={`rounded-xl px-2 py-0.5 font-bold ${
-                                            item.evaluation.verdict === 'PASS'
-                                                ? 'bg-emerald-50 text-emerald-700'
-                                                : item.evaluation.verdict === 'FAIL'
-                                                    ? 'bg-rose-50 text-rose-700'
-                                                    : 'bg-amber-50 text-amber-700'
-                                        }`}
-                                    >
-                                        {item.evaluation.verdict}
-                                    </span>
-                                </div>
-
-                                <span className="tabular-nums-ui font-semibold text-slate-500">
-                                    {item.responseTimeMs} ms
-                                </span>
-                            </div>
-
-                            <p className="mt-1.5 text-slate-600">{item.evaluation.reason}</p>
-                            {item.reasons.length > 0 && (
-                                <p className="mt-1 text-[11px] text-slate-400">
-                                    {item.reasons.join(' • ')}
-                                </p>
-                            )}
-                        </div>
-                    ))}
+            {/* Spațiul principal: provocarea activă sau doar Verified / Neverificat + poză */}
+            {isStartingSession && !session ? (
+                <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200/90 bg-white p-8 text-center text-sm font-medium text-slate-600 shadow-[0_6px_24px_-10px_rgba(15,23,42,0.07)]">
+                    Se inițializează sesiunea pe server...
                 </div>
-            )}
+            ) : currentChallenge && session?.status === 'in_progress' ? (
+                <ChallengeWorkspace
+                    key={`${session.session_id}-${currentChallenge.id}-${session.current_test}`}
+                    challenge={currentChallenge}
+                    onSubmit={(payload) => void handleSubmission(payload)}
+                    onOpenAccessibilityFallback={() => setShowAccessibility(true)}
+                />
+            ) : session ? (
+                <div className="mx-auto flex max-w-xl flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-10 text-center shadow-[0_6px_24px_-10px_rgba(15,23,42,0.07)]">
+                    {finalImageUrl && !imgError ? (
+                        <img
+                            src={finalImageUrl}
+                            alt={isVerified ? 'Verified' : 'Neverificat'}
+                            onError={() => setImgError(true)}
+                            className="h-32 w-32 object-contain"
+                        />
+                    ) : isVerified ? (
+                        <div className="flex h-32 w-32 items-center justify-center rounded-2xl bg-indigo-50/80 border border-indigo-100">
+                            <svg width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
+                                <circle cx="42" cy="27" r="14" fill="#4f46e5" fillOpacity="0.16" stroke="#4f46e5" strokeWidth="3" />
+                                <path d="M18 68c0-13.255 10.745-24 24-24s24 10.745 24 24" stroke="#4f46e5" strokeWidth="3" strokeLinecap="round" />
+                                <circle cx="62" cy="60" r="13" fill="#0891b2" />
+                                <path d="M56.5 60.5l3.5 3.5 7-7" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        </div>
+                    ) : (
+                        <div className="flex h-32 w-32 items-center justify-center rounded-2xl bg-slate-100 border border-slate-200">
+                            <svg width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
+                                <line x1="42" y1="10" x2="42" y2="22" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+                                <circle cx="42" cy="9" r="3.5" fill="#0891b2" />
+                                <rect x="20" y="22" width="44" height="38" rx="10" fill="#ffffff" stroke="#475569" strokeWidth="3" />
+                                <circle cx="33" cy="39" r="4" fill="#475569" />
+                                <circle cx="51" cy="39" r="4" fill="#475569" />
+                                <path d="M32 50h20" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+                            </svg>
+                        </div>
+                    )}
+
+                    <h2
+                        className={`mt-5 text-2xl font-extrabold tracking-tight ${
+                            isVerified ? 'text-indigo-700' : 'text-slate-800'
+                        }`}
+                    >
+                        {isVerified ? 'Verified' : 'Neverificat'}
+                    </h2>
+
+                    <button
+                        type="button"
+                        onClick={() => void initSession()}
+                        className="mt-6 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-[0_2px_8px_-2px_rgba(79,70,229,0.35)] transition-colors hover:bg-indigo-700 active:bg-indigo-800"
+                    >
+                        Sesiune nouă
+                    </button>
+                </div>
+            ) : null}
 
             {/* Modal fallback accesibilitate */}
             {showAccessibility && (

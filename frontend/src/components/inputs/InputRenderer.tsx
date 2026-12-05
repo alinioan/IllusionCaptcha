@@ -1,8 +1,6 @@
 import React from 'react';
 import { ChallengeDefinition } from '../../types/challenge.types';
-import {Wheel} from "@uiw/react-color";
-import {PulsingHoleCanvas} from "./PulsingHoleCanvas";
-import {ColorPickerBox} from "./ColorPickerBox";
+import { ColorPickerBox } from './ColorPickerBox';
 
 interface InputRendererProps {
     challenge: ChallengeDefinition;
@@ -15,13 +13,34 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                                                                 value,
                                                                 onChange,
                                                             }) => {
-    const { inputType, options, swatches, secondaryOptions, sliderConfig } = challenge;
+    const { inputType, options, secondaryOptions, sliderConfig } = challenge;
 
     // 1. Radio + Slider (Blackhole, CafeWall, Grids2)
     if (inputType === 'radio_plus_slider') {
-        const selectedOption = value?.option ?? '';
-        const sliderVal = value?.slider ?? sliderConfig?.defaultValue ?? 0;
         const isCafeWall = challenge.category === 'CafeWall';
+        const isGrids2 = challenge.category === 'Grids2';
+
+        const effectiveSliderConfig = sliderConfig ?? {
+            label: isCafeWall
+                ? 'Apparent tilt from the axis (degrees)'
+                : isGrids2
+                    ? 'Percentage that seemed to fade at once'
+                    : 'Strength of motion',
+            min: isCafeWall ? -15 : 0,
+            max: isCafeWall ? 15 : isGrids2 ? 100 : 10,
+            step: 1,
+            defaultValue: 0,
+            unit: isCafeWall ? '°' : isGrids2 ? '%' : '',
+            leftLabel: isCafeWall ? '-15°' : isGrids2 ? '0%' : '0',
+            centerLabel: isCafeWall ? '0°' : undefined,
+            rightLabel: isCafeWall ? '+15°' : isGrids2 ? '100%' : '10',
+        };
+
+        const selectedOption = value?.option ?? '';
+        const sliderVal =
+            typeof value?.slider === 'number'
+                ? value.slider
+                : (effectiveSliderConfig.defaultValue ?? 0);
 
         return (
             <div className="space-y-6">
@@ -29,10 +48,10 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                     {options?.map((opt) => (
                         <label
                             key={opt.value}
-                            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-all ${
+                            className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all ${
                                 selectedOption === opt.value
-                                    ? 'border-indigo-600 bg-indigo-50/70 text-indigo-950 font-medium'
-                                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700'
+                                    ? 'border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950'
+                                    : 'border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                             }`}
                         >
                             <input
@@ -40,7 +59,12 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                                 name={challenge.id}
                                 value={opt.value}
                                 checked={selectedOption === opt.value}
-                                onChange={() => onChange({ option: opt.value, slider: sliderVal })}
+                                onChange={() =>
+                                    onChange({
+                                        option: opt.value,
+                                        slider: sliderVal,
+                                    })
+                                }
                                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
                             />
                             <span className="text-sm leading-snug">{opt.label}</span>
@@ -48,94 +72,115 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                     ))}
                 </div>
 
-              {/*  {sliderConfig && (*/}
-              {/*      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">*/}
-              {/*          <div className="mb-2 flex items-center justify-between">*/}
-              {/*              <span className="text-sm font-medium text-slate-700">{sliderConfig.label}</span>*/}
-              {/*              <span className="rounded bg-indigo-100 px-2 py-0.5 text-sm font-semibold text-indigo-700">*/}
-              {/*  {sliderVal > 0 && isCafeWall ? `+${sliderVal}` : sliderVal}*/}
-              {/*                  {sliderConfig.unit ?? ''}*/}
-              {/*</span>*/}
-              {/*          </div>*/}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-slate-700">
+                            {effectiveSliderConfig.label}
+                        </span>
+                        <span className="tabular-nums-ui rounded-lg bg-indigo-100 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">
+                            {sliderVal > 0 && isCafeWall ? `+${sliderVal}` : sliderVal}
+                            {effectiveSliderConfig.unit ?? ''}
+                        </span>
+                    </div>
 
-              {/*          /!* Previzualizare dinamică a unghiului de înclinare pentru CafeWall *!/*/}
-              {/*          {isCafeWall && (*/}
-              {/*              <div className="relative my-3 flex h-14 w-full items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">*/}
-              {/*                  /!* Linie de referință orizontală (0°) *!/*/}
-              {/*                  <div className="absolute h-px w-4/5 border-t border-dashed border-slate-300" />*/}
-              {/*                  /!* Punct central de pivot *!/*/}
-              {/*                  <div className="absolute h-2 w-2 rounded-full bg-indigo-600 z-10" />*/}
-              {/*                  /!* Linia care se înclină în funcție de slider *!/*/}
-              {/*                  <div*/}
-              {/*                      style={{ transform: `rotate(${sliderVal}deg)` }}*/}
-              {/*                      className="h-0.5 w-3/4 rounded-full bg-indigo-600 transition-transform duration-75 ease-out"*/}
-              {/*                  />*/}
-              {/*              </div>*/}
-              {/*          )}*/}
+                    {/* Previzualizare dinamică a unghiului de înclinare pentru CafeWall */}
+                    {isCafeWall && (
+                        <div className="relative my-3 flex h-14 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                            {/* Linie de referință orizontală (0°) */}
+                            <div className="absolute h-px w-4/5 border-t border-dashed border-slate-300" />
+                            {/* Punct central de pivot */}
+                            <div className="z-10 h-2 w-2 rounded-full bg-indigo-600" />
+                            {/* Linia care se înclină în funcție de slider */}
+                            <div
+                                style={{ transform: `rotate(${sliderVal}deg)` }}
+                                className="h-0.5 w-3/4 rounded-full bg-indigo-600 transition-transform duration-75 ease-out"
+                            />
+                        </div>
+                    )}
 
-              {/*          /!*{challenge.category === 'Blackhole' && (*!/*/}
-              {/*          /!*    <PulsingHoleCanvas intensity={sliderVal} />*!/*/}
-              {/*          /!*)}*!/*/}
+                    <input
+                        type="range"
+                        min={effectiveSliderConfig.min}
+                        max={effectiveSliderConfig.max}
+                        step={effectiveSliderConfig.step ?? 1}
+                        value={sliderVal}
+                        onChange={(e) =>
+                            onChange({
+                                option: selectedOption || null,
+                                slider: Number(e.target.value),
+                            })
+                        }
+                        className="w-full cursor-pointer accent-indigo-600"
+                    />
 
-              {/*          <input*/}
-              {/*              type="range"*/}
-              {/*              min={sliderConfig.min}*/}
-              {/*              max={sliderConfig.max}*/}
-              {/*              step={sliderConfig.step}*/}
-              {/*              value={sliderVal}*/}
-              {/*              onChange={(e) =>*/}
-              {/*                  onChange({ option: selectedOption, slider: Number(e.target.value) })*/}
-              {/*              }*/}
-              {/*              className="w-full accent-indigo-600"*/}
-              {/*          />*/}
-              {/*          <div className="mt-1 flex justify-between text-xs text-slate-500">*/}
-              {/*              <span>{sliderConfig.leftLabel}</span>*/}
-              {/*              {sliderConfig.centerLabel && <span>{sliderConfig.centerLabel}</span>}*/}
-              {/*              <span>{sliderConfig.rightLabel}</span>*/}
-              {/*          </div>*/}
-              {/*      </div>*/}
-              {/*  )}*/}
+                    <div className="tabular-nums-ui mt-1.5 flex justify-between text-xs text-slate-500">
+                        <span>{effectiveSliderConfig.leftLabel ?? effectiveSliderConfig.min}</span>
+                        {effectiveSliderConfig.centerLabel && (
+                            <span>{effectiveSliderConfig.centerLabel}</span>
+                        )}
+                        <span>{effectiveSliderConfig.rightLabel ?? effectiveSliderConfig.max}</span>
+                    </div>
+                </div>
             </div>
         );
     }
 
     // 2. Swatch Selector (Chromatic)
-    // 2. Color Wheel pentru Chromatic (swatch_selector)
     // if (inputType === 'swatch_selector') {
-    //     const currentHex = typeof value === 'string' && value.startsWith('#') ? value : '#FFFFFF';
-    //
     //     return (
-    //         <div className="flex flex-col items-center justify-between gap-6 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:flex-row">
-    //             <div className="shrink-0">
-    //                 <Wheel
-    //                     color={currentHex}
-    //                     onChange={(color) => onChange(color.hex.toUpperCase())}
-    //                 />
-    //             </div>
-    //
-    //             <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-    //       <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-    //         Culoare selectată
-    //       </span>
-    //
-    //                 <div
-    //                     className="h-24 w-24 rounded-2xl border border-black/15 shadow-inner transition-colors"
-    //                     style={{ backgroundColor: currentHex }}
-    //                 />
-    //
-    //                 <span className="font-mono text-sm font-bold text-slate-800">
-    //         {currentHex}
-    //       </span>
-    //             </div>
-    //         </div>
+    //         <ColorPickerBox
+    //             value={typeof value === 'string' ? value : null}
+    //             onChange={(hex) => onChange(hex)}
+    //         />
     //     );
     // }
     if (inputType === 'swatch_selector') {
+        const paletteOptions =
+            options && options.length > 0
+                ? options
+                : [
+                    { value: 'A', label: 'Palette A' },
+                    { value: 'B', label: 'Palette B' },
+                    { value: 'C', label: 'Palette C' },
+                    { value: 'D', label: 'Palette D' },
+                ];
+
+        const selectedOption =
+            typeof value === 'string'
+                ? value
+                : value && typeof value === 'object'
+                    ? (value.option ?? value.swatch ?? '')
+                    : '';
+
         return (
-            <ColorPickerBox
-                value={typeof value === 'string' ? value : null}
-                onChange={(hex) => onChange(hex)}
-            />
+            <div className="space-y-2.5">
+                {paletteOptions.map((opt) => {
+                    const isSelected = selectedOption === opt.value;
+                    return (
+                        <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => onChange(opt.value)}
+                            className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition-all ${
+                                isSelected
+                                    ? 'border-indigo-600 bg-indigo-50/80 font-semibold text-indigo-950 shadow-[0_0_0_1px_rgba(79,70,229,0.2)]'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/35'
+                            }`}
+                        >
+                            <span>{opt.label}</span>
+                            <span
+                                className={`rounded-lg px-2.5 py-0.5 text-xs font-bold ${
+                                    isSelected
+                                        ? 'bg-indigo-600 text-white'
+                                        : 'bg-slate-100 text-slate-600'
+                                }`}
+                            >
+                                {opt.value}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
         );
     }
 
@@ -163,10 +208,10 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                         return (
                             <label
                                 key={opt.value}
-                                className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-all ${
+                                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all ${
                                     checked
                                         ? 'border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950'
-                                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                                 }`}
                             >
                                 <input
@@ -184,7 +229,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 <button
                     type="button"
                     onClick={selectNone}
-                    className={`w-full rounded-lg border px-4 py-3 text-sm font-medium transition-all ${
+                    className={`w-full rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
                         noneSelected
                             ? 'border-slate-800 bg-slate-800 text-white'
                             : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -196,29 +241,31 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
         );
     }
 
-    // 4. Interactive Canvas Points (Dotill - punctele 1-9 se dau click direct pe imagine, aici afișăm starea + butonul None)
+    // 4. Interactive Canvas Points (Dotill)
     if (inputType === 'interactive_canvas_points') {
         const points: number[] = value?.points ?? [];
         const noneSeen: boolean = value?.none ?? false;
 
         return (
             <div className="space-y-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <p className="text-sm font-medium text-slate-700">Selected intersections on grid:</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                         {points.length > 0 ? (
-                            points.sort((a, b) => a - b).map((pt) => (
-                                <span
-                                    key={pt}
-                                    className="inline-flex items-center rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white"
-                                >
-                  Zone #{pt}
-                </span>
-                            ))
+                            [...points]
+                                .sort((a, b) => a - b)
+                                .map((pt) => (
+                                    <span
+                                        key={pt}
+                                        className="inline-flex items-center rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white"
+                                    >
+                                        Zone #{pt}
+                                    </span>
+                                ))
                         ) : (
                             <span className="text-xs text-slate-500">
-                Click directly on the numbered intersections in the image on the right.
-              </span>
+                                Click directly on the numbered intersections in the image on the right.
+                            </span>
                         )}
                     </div>
                 </div>
@@ -226,7 +273,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 <button
                     type="button"
                     onClick={() => onChange({ points: [], none: true })}
-                    className={`w-full rounded-lg border px-4 py-3 text-sm font-medium transition-all ${
+                    className={`w-full rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
                         noneSeen
                             ? 'border-slate-800 bg-slate-800 text-white'
                             : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -242,7 +289,8 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
     if (inputType === 'multi_choice_plus_direction') {
         const choice = value?.choice ?? '';
         const speed = value?.speed ?? 'Medium';
-        const isMotionSelected = choice === 'shimmering_rotation' || choice === 'pulsing_in_out';
+        const isMotionSelected =
+            choice === 'shimmering_rotation' || choice === 'pulsing_in_out';
 
         return (
             <div className="space-y-5">
@@ -250,10 +298,10 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                     {options?.map((opt) => (
                         <label
                             key={opt.value}
-                            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-all ${
+                            className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all ${
                                 choice === opt.value
                                     ? 'border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950'
-                                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                             }`}
                         >
                             <input
@@ -269,15 +317,17 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 </div>
 
                 {isMotionSelected && secondaryOptions && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                        <span className="mb-2 block text-sm font-medium text-slate-700">Viteză percepută:</span>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <span className="mb-2 block text-sm font-medium text-slate-700">
+                            Viteză percepută:
+                        </span>
                         <div className="grid grid-cols-3 gap-2">
                             {secondaryOptions.map((sec) => (
                                 <button
                                     key={sec.value}
                                     type="button"
                                     onClick={() => onChange({ choice, speed: sec.value })}
-                                    className={`rounded-md border py-2 text-xs font-semibold transition-all ${
+                                    className={`rounded-xl border py-2 text-xs font-semibold transition-all ${
                                         speed === sec.value
                                             ? 'border-indigo-600 bg-indigo-600 text-white'
                                             : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
@@ -306,10 +356,10 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                             key={opt.value}
                             type="button"
                             onClick={() => onChange({ color: opt.value, confidence })}
-                            className={`rounded-lg border p-3.5 text-left text-sm transition-all ${
+                            className={`rounded-xl border p-3.5 text-left text-sm transition-all ${
                                 selectedColor === opt.value
                                     ? 'border-indigo-600 bg-indigo-50/80 font-semibold text-indigo-950'
-                                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                             }`}
                         >
                             {opt.label}
@@ -318,21 +368,24 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 </div>
 
                 {sliderConfig && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <div className="mb-1 flex justify-between text-xs font-medium text-slate-600">
                             <span>{sliderConfig.label}</span>
                             <span>{confidence} / 5</span>
                         </div>
                         <input
                             type="range"
-                            min={sliderConfig.min}
-                            max={sliderConfig.max}
-                            step={sliderConfig.step}
+                            min={sliderConfig.min ?? 1}
+                            max={sliderConfig.max ?? 5}
+                            step={sliderConfig.step ?? 1}
                             value={confidence}
                             onChange={(e) =>
-                                onChange({ color: selectedColor, confidence: Number(e.target.value) })
+                                onChange({
+                                    color: selectedColor,
+                                    confidence: Number(e.target.value),
+                                })
                             }
-                            className="w-full accent-indigo-600"
+                            className="w-full cursor-pointer accent-indigo-600"
                         />
                     </div>
                 )}
@@ -347,10 +400,10 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 {options?.map((opt) => (
                     <label
                         key={opt.value}
-                        className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-all ${
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all ${
                             value === opt.value
                                 ? 'border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950'
-                                : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                                : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                         }`}
                     >
                         <input
@@ -368,37 +421,49 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
     }
 
     // 8. Comparative Slider (Whiteill, CCOB)
-    if (inputType === 'comparative_slider' && sliderConfig) {
-        const sliderVal = typeof value === 'number' ? value : sliderConfig.defaultValue;
+    if (inputType === 'comparative_slider') {
+        const cfg = sliderConfig ?? {
+            label: 'Apparent brightness difference',
+            min: -5,
+            max: 5,
+            step: 0.1,
+            defaultValue: 0,
+            leftLabel: 'Left',
+            centerLabel: '0',
+            rightLabel: 'Right',
+        };
+        const sliderVal =
+            typeof value === 'number' ? value : (cfg.defaultValue ?? 0);
 
         return (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-                <div className="mb-4 flex items-center justify-between">
-                    <span className="text-sm font-medium text-slate-700">{sliderConfig.label}</span>
-                    <span className="rounded-md bg-indigo-600 px-2.5 py-1 text-sm font-bold text-white">
-            {sliderVal > 0 ? `+${sliderVal}` : sliderVal}
-          </span>
+                <div className="mb-4 flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-700">{cfg.label}</span>
+                    <span className="tabular-nums-ui rounded-xl bg-indigo-600 px-2.5 py-1 text-sm font-bold text-white">
+                        {sliderVal > 0 ? `+${sliderVal}` : sliderVal}
+                    </span>
                 </div>
 
                 <input
                     type="range"
-                    min={sliderConfig.min}
-                    max={sliderConfig.max}
-                    step={sliderConfig.step}
+                    min={cfg.min}
+                    max={cfg.max}
+                    step={cfg.step ?? 0.1}
                     value={sliderVal}
                     onChange={(e) => onChange(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
+                    className="w-full cursor-pointer accent-indigo-600"
                 />
 
                 <div className="mt-2 flex justify-between text-xs font-medium text-slate-500">
-                    <span>{sliderConfig.leftLabel}</span>
-                    <span>{sliderConfig.centerLabel}</span>
-                    <span>{sliderConfig.rightLabel}</span>
+                    <span>{cfg.leftLabel}</span>
+                    <span>{cfg.centerLabel}</span>
+                    <span>{cfg.rightLabel}</span>
                 </div>
             </div>
         );
     }
 
+    // 9. Shape Choice (DynamicShape)
     if (inputType === 'shape_choice') {
         return (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -409,7 +474,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                             key={opt.value}
                             type="button"
                             onClick={() => onChange(opt.value)}
-                            className={`rounded-lg border p-3.5 text-left text-sm transition-all ${
+                            className={`rounded-xl border p-3.5 text-left text-sm transition-all ${
                                 isSelected
                                     ? 'border-indigo-600 bg-indigo-50/80 font-semibold text-indigo-950'
                                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -425,3 +490,5 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
 
     return null;
 };
+
+export default InputRenderer;
