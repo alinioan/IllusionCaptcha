@@ -1,0 +1,9 @@
+# Sorceress does not declare its colour-science or ImageIO dependencies.
+colour-science
+ImageIO
+matplotlib
+numpy
+opencv-python
+Pillow
+pygame
+sorceress==1.8.8
