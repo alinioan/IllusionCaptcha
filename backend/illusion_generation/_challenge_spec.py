@@ -61,12 +61,6 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
                                      ("flashing_colors", "They flash different colors"))
         config["secondary_options"] = _options(("slow", "Slow"), ("medium", "Medium"), ("fast", "Fast"))
         config["secondary_enabled_for"] = ["shimmering_rotation", "pulsing_in_out"]
-    elif category == "Eyecolour":
-        prompt = "Look at the person's eye. What color does the iris appear to be?"
-        input_type = "color_wheel_or_chips"
-        config["options"] = _options(("blue_cyan", "Blue or cyan"), ("green_hazel", "Green or hazel"),
-                                     ("red_amber", "Red or amber"), ("pure_gray", "Pure gray"))
-        config["slider"] = _slider("Confidence", 1, 5, default=3, optional=True)
     elif category == "Footsteps":
         prompt = "Keep your eyes on the small red rectangle. How do the moving bars appear to move?"
         input_type = "structured_choice"
@@ -88,11 +82,12 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
                                    left_label="Bar A looks lighter", right_label="Bar B looks lighter",
                                    center_label="They look identical")
     elif category == "CCOB":
-        prompt = "Compare the overall brightness of the left and right regions. Which side looks brighter?"
+        prompt = "Look at the overall brightness of the Left side versus the Right side. Drag the marker to show which side looks brighter overall."
         input_type = "comparative_slider"
         config["slider"] = _slider("Apparent brightness difference", -5, 5, step=0.1,
-                                   left_label="Left looks brighter", right_label="Right looks brighter",
-                                   center_label="They look identical")
+                                   left_label="Left side looks much brighter",
+                                   right_label="Right side looks much brighter",
+                                   center_label="Both sides look equally bright")
     else:
         raise ValueError(category)
 
@@ -137,9 +132,6 @@ def evaluation(category: str, args: dict) -> dict:
     elif category == "Enigma":
         passed = {"option_in": args["expected_option"]}
         failed = {"option_in": ["completely_static"]}
-    elif category == "Eyecolour":
-        passed = {"option_in": [args["induced_option"]]}
-        failed = {"option_in": ["pure_gray"]}
     elif category == "Footsteps":
         passed = {"option_in": args["expected_option"]}
         failed = {"option_in": ["perfectly_constant"]}
@@ -152,7 +144,8 @@ def evaluation(category: str, args: dict) -> dict:
         opposite = "-" if side == "+" else "+"
         failed = {"any": [{"slider_eq": 0}, {"slider_side": opposite, "slider_abs_gte": 1}]}
     elif category == "CCOB":
-        passed = {"slider_side": args["predicted_brighter_side"], "slider_abs_gte": 1, "slider_abs_lte": 5}
+        side = args["predicted_brighter_side"]
+        passed = {"slider_side": side, "slider_abs_gte": 1, "slider_abs_lte": 5}
         failed = {"slider_eq": 0}
     else:
         raise ValueError(category)

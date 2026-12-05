@@ -7,17 +7,20 @@ import hmac
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from _chromatic_swatches import build_swatches, draw_swatches
+if __package__:
+    from ._chromatic_swatches import build_swatches, draw_swatches
+else:
+    from _chromatic_swatches import build_swatches, draw_swatches
 
 
 CATEGORIES = (
     "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
-    "Enigma", "Eyecolour", "Footsteps", "Grids2", "Whiteill", "CCOB",
+    "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB",
 )
 
 
@@ -149,19 +152,6 @@ def _enigma(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Imag
     return canvas,{"dimension":list(size),"spoke_count":spokes,"ring_count":ring_count,"ring_colors":base}
 
 
-def _eyecolour(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w,h=size; canvas=Image.new("RGB",size,(220,220,220)); draw=ImageDraw.Draw(canvas)
-    palette=((8,120,220),(145,30,170),(220,100,40)); surround=int(rng.integers(0,3)); surround_color=palette[surround]
-    draw.ellipse((w*.12,h*.25,w*.88,h*.75),fill=(245,245,240),outline=(50,50,50),width=5)
-    cx,cy=w//2,h//2; rx=int(w*.14); ry=int(h*.20)
-    draw.ellipse((cx-rx,cy-ry,cx+rx,cy+ry),fill=(140,140,140),outline=(30,30,30),width=3)
-    draw.ellipse((cx-rx//3,cy-ry//3,cx+rx//3,cy+ry//3),fill=(25,25,25))
-    # Add an opponent-colored field outside the eye to induce the mapped hue.
-    draw.rectangle((0,0,w,h//5),fill=surround_color); draw.rectangle((0,h*4//5,w,h),fill=surround_color)
-    induced=("blue_cyan","green_hazel","red_amber")[surround]
-    return canvas,{"induced_option":induced,"surround_hue":surround_color,"iris_chroma_max":0}
-
-
 def _footsteps(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
     w,h=size; speed=int(rng.integers(1,4)); strip=int(rng.integers(8,17)); block_w=int(rng.integers(36,57)); block_h=int(rng.integers(16,25)); frames=[]
     phase=int(rng.integers(0,w)); duration=int(rng.integers(6,11)); count=max(12,duration*30)
@@ -200,19 +190,6 @@ def _whiteill(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Im
     return canvas,{"bgrec1":bar,"period":period,"stripe_thickness":thickness,"bar_a_on_dark":a_dark,"illusion_predicted_side":predicted}
 
 
-def _ccob(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w,h=size; L0=int(rng.integers(90,171)); A=int(rng.integers(12,41)); decay=int(rng.integers(12,41)); xe=w//2+int(rng.integers(-w//10,w//10)); polarity=int(rng.integers(0,2))
-    x=np.arange(w,dtype=np.float32); sign=-1 if polarity else 1
-    profile=np.empty(w,dtype=np.float32)
-    left=x<xe
-    profile[left]=L0-sign*A*np.exp(-(xe-x[left])/decay)
-    profile[~left]=L0+sign*A*np.exp(-(x[~left]-xe)/decay)
-    profile=np.clip(profile,0,255).astype(np.uint8)
-    arr=np.repeat(profile[None,:,None],h,axis=0); arr=np.repeat(arr,3,axis=2)
-    canvas=Image.fromarray(arr,"RGB")
-    return canvas,{"L0":L0,"A":A,"w":decay,"x_e":xe,"polarity":"dark_left_bright_right" if polarity else "bright_left_dark_right","predicted_brighter_side":"right" if sign>0 else "left"}
-
-
 def _chromatic(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
     w,h=size; canvas=Image.new("RGB",size,(180,180,180)); draw=ImageDraw.Draw(canvas)
     colors=[(220,60,80),(60,180,220),(240,190,60),(100,160,90),(180,90,220),(60,120,190)]
@@ -228,6 +205,14 @@ def _chromatic(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.I
     return draw_swatches(canvas, swatches), params
 
 
+def _source_generator():
+    if __package__:
+        from . import _sorceress_asset_generation
+    else:
+        import _sorceress_asset_generation
+    return _sorceress_asset_generation
+
+
 @dataclass(frozen=True)
 class GeneratedAsset:
     category: str
@@ -236,11 +221,19 @@ class GeneratedAsset:
     evaluation: dict
 
 
-def generate_asset(category: str, secret: bytes, session_id: str, index: int, out_dir: Path) -> GeneratedAsset:
+def generate_asset(category: str, secret: bytes, session_id: str, index: int, out_dir: Path,
+                   source_dir: str | Path | None = None, *,
+                   source_choices: Iterator[tuple[Path, dict]] | None = None) -> GeneratedAsset:
     if category not in CATEGORIES:
         raise ValueError(f"unknown category: {category}")
     out_dir.mkdir(parents=True, exist_ok=True)
     seed = derive_seed(secret, session_id, index, category)
+    if category == "CCOB":
+        generated = _source_generator().generate_asset(category, secret, session_id, index, out_dir,
+                                                        source_dir, source_choices=source_choices)
+        metadata = {**generated.generation, "seed": seed,
+                    "params": generated.generation["renderer"]["args"]}
+        return GeneratedAsset(category, list(generated.assets), metadata, generated.evaluation)
     rng = np.random.default_rng(seed)
     asset_id = hashlib.sha256(f"{seed}|{session_id}|{index}".encode()).hexdigest()[:20]
 
@@ -259,9 +252,6 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int, ou
     elif category == "Enigma":
         image,params=_enigma(rng,(640,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
         evaluation={"pass_rules":{"option_in":["shimmering_rotation","pulsing_in_out"]},"fail_rules":{"option_in":["completely_static"]}}
-    elif category == "Eyecolour":
-        image,params=_eyecolour(rng,(640,480)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"option_in":[params["induced_option"]]},"fail_rules":{"option_in":["pure_gray"]}}
     elif category == "Footsteps":
         frames,params=_footsteps(rng,(480,400)); path=out_dir/f"{asset_id}.gif"; frames[0].save(path,save_all=True,append_images=frames[1:],duration=33,loop=0,disposal=2)
         evaluation={"pass_rules":{"option_in":["stepping_stuttering","oscillating_back_forth"]},"fail_rules":{"option_in":["perfectly_constant"]}}
@@ -271,9 +261,6 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int, ou
     elif category == "Whiteill":
         image,params=_whiteill(rng,(720,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
         evaluation={"pass_rules":{"slider_side":params["illusion_predicted_side"],"slider_abs_gte":1},"fail_rules":{"slider_abs_lte":0}}
-    elif category == "CCOB":
-        image,params=_ccob(rng,(720,360)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"slider_side":"right" if params["predicted_brighter_side"]=="right" else "left","slider_abs_gte":1},"fail_rules":{"slider_abs_lte":0}}
     else:
         image,params=_chromatic(rng,(640,480)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
         adapted = params["adapted_swatch"]
@@ -285,13 +272,19 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int, ou
     return GeneratedAsset(category,[assets],generation,evaluation)
 
 
-def build_manifest(category_count: dict[str,int] | None, secret: bytes, session_id: str, out_dir: Path) -> dict:
+def build_manifest(category_count: dict[str,int] | None, secret: bytes, session_id: str, out_dir: Path,
+                   source_dir: str | Path | None = None) -> dict:
     """Generate challenge entries and a server-only manifest."""
     category_count=category_count or {category:1 for category in CATEGORIES}
     entries=[]; index=0
     for category,count in category_count.items():
+        source_choices = None
+        if category == "CCOB" and count > 1:
+            seed = derive_seed(secret, session_id, 0, "CCOB:sources")
+            source_choices = _source_generator()._cycle_sources(category, np.random.default_rng(seed), source_dir)
         for _ in range(count):
-            generated=generate_asset(category,secret,session_id,index,out_dir)
+            generated=generate_asset(category,secret,session_id,index,out_dir,source_dir,
+                                     source_choices=source_choices)
             challenge_id=hashlib.sha256(f"{session_id}|{index}|{category}|{generated.generation['seed']}".encode()).hexdigest()[:24]
             entries.append({"challenge_id":challenge_id,"category":category,"media_type":"single_image" if not category=="Footsteps" else "animated","assets":generated.assets,"generation":generated.generation,"evaluation":generated.evaluation})
             index+=1

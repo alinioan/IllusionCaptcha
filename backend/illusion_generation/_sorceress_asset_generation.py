@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import logging
 import os
 import shutil
@@ -20,7 +19,7 @@ import cv2
 import matplotlib
 import numpy as np
 import pygame
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 if __package__:
     from ._challenge_spec import evaluation, presentation
@@ -38,9 +37,9 @@ from sorceress import sorceress as sc
 
 CATEGORIES = (
     "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
-    "Enigma", "Eyecolour", "Footsteps", "Grids2", "Whiteill", "CCOB",
+    "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB",
 )
-SOURCE_CATEGORIES = ("Chromatic", "Eyecolour", "CCOB")
+SOURCE_CATEGORIES = ("Chromatic", "CCOB")
 
 CATEGORY_NAMES = {
     "DakinPex": "DakinPexc",
@@ -114,10 +113,6 @@ def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[
     folder = CATEGORY_NAMES.get(category, category).lower()
     root = _source_root(source_dir)
     category_dir = root / folder
-    if category == "Eyecolour" and not category_dir.is_dir():
-        legacy_dir = root / "eyecolor"
-        if legacy_dir.is_dir():
-            category_dir = legacy_dir
     if not category_dir.is_dir():
         return []
 
@@ -127,9 +122,6 @@ def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[
     for path in sorted(category_dir.iterdir()):
         if path.suffix.lower() not in extensions:
             continue
-        sidecar = path.with_suffix(".json") if category == "Eyecolour" else None
-        if sidecar is not None and not sidecar.is_file():
-            continue
         try:
             with Image.open(path) as image:
                 if image.width < minimum_size or image.height < minimum_size:
@@ -137,8 +129,7 @@ def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[
                 image.verify()
         except Exception:
             continue
-        usable.append((path, {"folder": folder, "file": path.name,
-                              "sidecar": sidecar.name if sidecar else None}))
+        usable.append((path, {"folder": folder, "file": path.name, "sidecar": None}))
     return usable
 
 
@@ -203,28 +194,41 @@ def _dakin_panel(rng: np.random.Generator, work: Path, panel_index: int,
                    "target_delta": delta}
 
 
-def _ccob_profile(rng: np.random.Generator) -> tuple[Image.Image, dict]:
-    w, h = int(rng.integers(480, 721)), int(rng.integers(240, 421))
-    l0 = int(rng.integers(90, 171))
-    amplitude = int(rng.integers(12, 41))
-    decay = int(rng.integers(12, 41))
-    edge = w // 2 + int(rng.integers(-w // 10, w // 10 + 1))
-    polarity = int(rng.integers(0, 2))
-    sign = -1 if polarity else 1
-    x = np.arange(w, dtype=np.float32)
-    left = x < edge
-    profile = np.empty(w, dtype=np.float32)
-    profile[left] = l0 - sign * amplitude * np.exp(-(edge - x[left]) / decay)
-    profile[~left] = l0 + sign * amplitude * np.exp(-(x[~left] - edge) / decay)
-    profile = np.clip(np.rint(profile), 0, 255).astype(np.uint8)
-    rgb = np.repeat(profile[:, None, None], h, axis=1)
-    rgb = np.repeat(rgb, 3, axis=2).transpose(1, 0, 2)
-    image = Image.fromarray(rgb, "RGB")
-    predicted = "right" if sign > 0 else "left"
-    params = {"canvas": [w, h], "L0": l0, "A": amplitude, "w": decay,
-              "x_e": edge, "polarity": "dark_left_bright_right" if polarity else "bright_left_dark_right",
-              "predicted_brighter_side": predicted}
-    return image, params
+def _render_ccob(src: Path, rng: np.random.Generator) -> tuple[Image.Image, dict]:
+    width, height = 720, 440
+    plateau = int(rng.integers(112, 145))
+    amplitude = int(rng.integers(34, 47))
+    decay = int(rng.integers(32, 54))
+    edge = width // 2 + int(rng.integers(-36, 37))
+    polarity = 1 if rng.integers(0, 2) else -1
+    plateau_width = width // 8
+    texture_amplitude = 14
+
+    with Image.open(src) as source:
+        source.draft("RGB", (1024, 1024))
+        photo = ImageOps.fit(ImageOps.exif_transpose(source), (width, height),
+                             Image.Resampling.LANCZOS).convert("L")
+    luminance = np.asarray(photo, dtype=np.float64)
+    # Center each column so the photo texture cannot bias the left/right luminance.
+    texture = luminance - luminance.mean(axis=0)
+    texture *= texture_amplitude / max(1.0, np.abs(texture).max())
+
+    x = np.arange(width)
+    distance = np.abs(x - edge + 0.5) - 0.5
+    tail = np.exp(-3.0)
+    ramp = np.maximum(0, (np.exp(-distance / decay) - tail) / (1 - tail))
+    profile = plateau + polarity * amplitude * np.where(x < edge, -ramp, ramp)
+
+    # Fade out the texture at the central edge and in both flat outer plateaus.
+    outer_distance = np.minimum(x, width - 1 - x) - plateau_width + 1
+    texture_weight = np.clip(outer_distance / 36, 0, 1) * np.clip((distance - 10) / 42, 0, 1)
+    pixels = np.rint(profile + texture * texture_weight).astype(np.uint8)
+    return Image.fromarray(pixels), {
+        "canvas": [width, height], "plateau_gray": plateau, "plateau_width": plateau_width,
+        "edge_x": edge, "amplitude": amplitude, "decay": decay, "polarity": polarity,
+        "texture_amplitude": texture_amplitude,
+        "predicted_brighter_side": "right" if polarity > 0 else "left",
+    }
 
 
 def _render_footsteps(rng: np.random.Generator) -> tuple[Image.Image, list[Image.Image], dict]:
@@ -390,30 +394,6 @@ def _render_category(
                 **transforms}
         return image, args, "PNG"
 
-    if category == "Eyecolour":
-        copied = _copy_source(src, work)
-        sidecar = src.with_suffix(".json")
-        roi = json.loads(sidecar.read_text())["iris"]
-        alpha = float(rng.uniform(.65, .90)); beta = float(rng.uniform(.20, .40)); M = int(rng.integers(15, 36))
-        luminance = float(rng.uniform(.6, 1.0)); saturation = float(rng.uniform(.6, 1.0))
-        colors_by_hue = rng.choice(("blue_cyan", "green_hazel", "red_amber"))
-        bgr = {"blue_cyan": (20, 80, 255), "green_hazel": (160, 25, 205), "red_amber": (255, 140, 20)}[colors_by_hue]
-        with patch.object(cv2, "selectROI", return_value=(roi["x"], roi["y"], roi["w"], roi["h"])):
-            sc.eyecolour(str(copied), alpha=alpha, beta=beta, M=M,
-                         luminance=min(luminance, 1.0), saturation=min(saturation, 1.0), colors=bgr)
-        image = Image.open(work / f"{copied.stem}.png").convert("RGB")
-        box = (roi["x"], roi["y"], roi["x"] + roi["w"], roi["y"] + roi["h"])
-        if not (0 <= box[0] < box[2] <= image.width and 0 <= box[1] < box[3] <= image.height):
-            raise InvalidAsset("Eyecolour iris lies outside the image")
-        iris = image.crop(box)
-        if (np.ptp(np.asarray(iris), axis=2) <= 3).mean() < 0.95:
-            image.paste(iris.convert("L").convert("RGB"), box)
-        image, transforms = _mirror_rotate(image, rng)
-        args = {"alpha": alpha, "beta": beta, "M": M, "luminance": luminance,
-                "saturation": saturation, "colors": bgr, "source_image": source_meta,
-                "iris_roi": roi, "induced_option": colors_by_hue, **transforms}
-        return image, args, "PNG"
-
     if category == "Footsteps":
         _, frames, args = _render_footsteps(rng)
         return frames, args, "GIF"
@@ -454,7 +434,7 @@ def _render_category(
         return image, args, "PNG"
 
     if category == "CCOB":
-        image, args = _ccob_profile(rng)
+        image, args = _render_ccob(src, rng)
         args["source_image"] = source_meta
         return image, args, "PNG"
 
@@ -472,7 +452,17 @@ def _validate_media(category: str, args: dict, path: Path) -> None:
             raise InvalidAsset("Unexpected media format or metadata")
         if expected_format == "GIF" and (image.n_frames < 2 or image.info.get("loop") != 0):
             raise InvalidAsset("Animated media must have multiple frames and loop")
-        if category == "Chromatic":
+        if category == "CCOB":
+            pixels = np.asarray(image.convert("L"))
+            width = args["plateau_width"]
+            gray = args["plateau_gray"]
+            if not ((pixels[:, :width] == gray).all() and (pixels[:, -width:] == gray).all()):
+                raise InvalidAsset("CCOB outer plateaus must share the same pixel value")
+            edge = args["edge_x"]
+            delta = args["polarity"] * args["amplitude"]
+            if not ((pixels[:, edge - 1] == gray - delta).all() and (pixels[:, edge] == gray + delta).all()):
+                raise InvalidAsset("CCOB edge direction does not match the recorded polarity")
+        elif category == "Chromatic":
             roles = args["answer_space"]["swatch_roles"]
             distances = palette_distances([roles[letter]["rgb"] for letter in "ABCD"])
             if (distances[np.triu_indices(4, 1)] < 10).any():
@@ -552,8 +542,8 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
         answer_space["option_order"] = [option["id"] for option in ui["input_config"]["options"]]
     answer_space.update({key: args[key] for key in ("panel_positions", "illusion_panels", "control_panels",
                                                    "zone_positions", "fixation_xy", "expected_option",
-                                                   "apparent_tilt_pattern", "induced_option",
-                                                   "predicted_brighter_side", "illusion_predicted_side")
+                                                   "apparent_tilt_pattern", "predicted_brighter_side",
+                                                   "illusion_predicted_side")
                          if key in args})
     generation = {"seed_ref": f"hmac:{session_id}:{index}",
                   "transforms": {k: v for k, v in args.items() if k in ("mirror_x", "rotate_deg", "crop")},
