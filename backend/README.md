@@ -10,15 +10,31 @@ python -m uvicorn backend.server:app --reload
 
 The API is available at `http://127.0.0.1:8000`; OpenAPI docs are at `/docs`.
 
-## Future data and media
+## Generate the asset catalog
 
-The generated illusion catalog is loaded from `backend\illusion_generation\illusions\manifest.json`, and asset files are served from `backend\illusion_generation\illusions\assets\`. The directory is resolved relative to `server.py`, so it works independently of the current working directory. Add generated challenge records to the manifest and their media under `assets\`; nested category directories are supported for larger collections. Until a manifest with enough distinct categories is present, `POST /api/session/start` returns `503`.
+From the repository root, install the generator dependencies, enter its directory, and generate the catalog:
+
+```bash
+python -m pip install -r backend/illusion_generation/requirements.txt
+cd backend/illusion_generation
+python generate_assets.py --count 4 --fail-on-missing-sources
+```
+
+By default the generator writes `illusions/manifest.json` and `illusions/assets/` relative to the working directory. Use `--categories Blackhole CafeWall Enigma Footsteps DakinPexc` to generate comparisons only. Use `--out` and `--manifest` to direct a preview batch to a separate location, since each CLI run writes a complete catalog for its requested categories.
+
+The comparison layouts use two columns. Blackhole and Enigma panels are 512×512, Footsteps loops are 504×288, and DakinPexc panels are 480×480. Sorceress provides the compatible base stimuli. The generator aligns and labels the panels and builds the controls. The active [technical specification](../.dev/perceptual_illusion_captcha_specification_claud.md) lists all 11 categories, their scoring, and source requirements.
+
+## Catalog and media
+
+The backend loads `backend/illusion_generation/illusions/manifest.json` and serves media from its sibling `assets/` directory. It samples one pregenerated item per selected category at session start. Items can be reused across sessions. A manifest with too few distinct categories for the requested session returns `503`. Production use with one-time issues requires a pool that atomically reserves entries and replenishes stock in the background.
 
 - `get_input_file()` and `get_manifest()` load server-only challenge input from the illusions directory.
 - `get_media_asset()` resolves paths beneath its asset directory; manifest media URLs use `/assets/<relative-path>`.
 - Set `CAPTCHA_ILLUSIONS_DIR`, `CAPTCHA_DATA_DIR`, `CAPTCHA_ASSET_DIR`, or `CAPTCHA_MANIFEST_FILENAME` to override the defaults.
 
 The manifest can be a list of challenge definitions or an object containing a `challenges` list. Each challenge needs `challenge_id`, `category`, and server-only `evaluation` with `pass_rules` and `fail_rules`. Client responses omit both `evaluation` and `generation` metadata; the latter can contain expected-answer hints and generator parameters.
+
+For comparison questions, send a `single_select` option ID as `{"option":"panel_1"}`. Enigma uses `multi_select` with `{"selections":["panel_1"]}` and an exclusive `none` choice. The IDs come from the returned `input_config.options`.
 
 Rules support `option_in`, `option_not_in`, `option_eq`, `swatch_in`, `slider_side`, `slider_abs_gte`, `slider_abs_lte`, `slider_gte`, `slider_lte`, `slider_eq`, `selection_count_gte`, `selection_count_lte`, `selection_count_eq`, `panel_count_gte`, `empty_click_count_gte`, `none_selected`, `selection_is_empty`, `field_eq`, `field_in`, `field_not_in`, `field_gte`, `field_lte`, `field_gt`, `field_lt`, and nested `all`/`any`. A `swatch_in` rule reads `swatch`, `selected_swatch`, or `option` from the submitted payload. Conditions in one rule object are combined with AND; use `any` for alternatives. A rule that is missing, malformed, or unrecognized does not pass.
 

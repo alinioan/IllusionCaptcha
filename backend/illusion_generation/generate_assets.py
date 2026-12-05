@@ -21,7 +21,7 @@ def main() -> None:
     parser.add_argument("--session-id", default=None, help="seed namespace (random when omitted)")
     parser.add_argument("--secret", default=None, help="hex HMAC secret (random when omitted)")
     parser.add_argument("--source-dir", type=Path, default=None,
-                        help="root folder for Chromatic, Eyecolour, and CCOB sources")
+                        help="root folder for Chromatic, CCOB, and KineticCamouflage sources")
     parser.add_argument("--allow-missing-sources", action="store_true", default=True,
                         help="skip source-backed categories when no usable source images exist (default)")
     parser.add_argument("--fail-on-missing-sources", action="store_false", dest="allow_missing_sources",

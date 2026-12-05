@@ -17,21 +17,17 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
     config = {}
     shuffle_options = True
     if category == "Blackhole":
-        prompt = "Stare at the center for 3 seconds. What movement do you sense, and how strong is it?"
-        input_type = "radio_plus_slider"
-        config["options"] = _options(("expanding_outward", "The dark center expands"),
-                                     ("contracting_inward", "The dark center shrinks"),
-                                     ("completely_still", "It looks flat and still"), ("spinning", "It rotates"))
-        config["slider"] = _slider("Strength of motion", 0, 10)
+        prompt = "Look at the middle of each panel for about 2 seconds. Which panel's centre seems to open up or move the most?"
+        input_type = "single_select"
+        config["options"] = _options(*((f"panel_{n}", f"Panel {n}") for n in range(1, 4)),
+                                     ("none", "None of them"))
+        shuffle_options = False
     elif category == "CafeWall":
-        orientation = "vertical" if args["rotate_deg"] in (90, 270) else "horizontal"
-        prompt = f"Look at the {orientation} mortar lines. How do they appear, and how tilted is the middle line?"
-        input_type = "radio_plus_slider"
-        config["options"] = _options(("slanted_alternating", "Slanted in alternating directions"),
-                                     ("slanted_same", "Tilted in the same direction"),
-                                     ("perfectly_parallel", "Perfectly straight and parallel"),
-                                     ("wavy", "Curved or wavy"))
-        config["slider"] = _slider("Apparent tilt from the axis (degrees)", -15, 15)
+        prompt = "Look at the two highlighted lines. Where do they look closest together?"
+        input_type = "single_select"
+        config["options"] = _options(("left", "At the left end"), ("right", "At the right end"),
+                                     ("same", "The same all along"))
+        shuffle_options = False
     elif category == "Chromatic":
         prompt = "Watch the animation, then select the palette that best matches the colors you perceived."
         input_type = "swatch_selector"
@@ -53,21 +49,17 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
         config["submission_field"] = "empty_clicks"
         config["selection_order"] = "ascending"
     elif category == "Enigma":
-        prompt = "Focus on the center dot for 3–5 seconds. What appears to happen in the colored rings?"
-        input_type = "multi_choice_plus_direction"
-        config["options"] = _options(("shimmering_rotation", "They shimmer or rotate"),
-                                     ("pulsing_in_out", "They pulse in and out"),
-                                     ("completely_static", "They look completely still"),
-                                     ("flashing_colors", "They flash different colors"))
-        config["secondary_options"] = _options(("slow", "Slow"), ("medium", "Medium"), ("fast", "Fast"))
-        config["secondary_enabled_for"] = ["shimmering_rotation", "pulsing_in_out"]
+        prompt = "Rest your gaze near the centre of each panel for a few seconds. Select every panel where something seems to shimmer or turn."
+        input_type = "multi_select"
+        config["options"] = _options(*((f"panel_{n}", f"Panel {n}") for n in range(1, 4)), ("none", "None"))
+        config["submission_field"] = "selections"
+        config["exclusive_options"] = ["none"]
+        shuffle_options = False
     elif category == "Footsteps":
-        prompt = "Keep your eyes on the small red rectangle. How do the moving bars appear to move?"
-        input_type = "structured_choice"
-        config["options"] = _options(("stepping_stuttering", "They speed up and slow down in steps"),
-                                     ("oscillating_back_forth", "They wobble or move back and forth"),
-                                     ("perfectly_constant", "They glide smoothly at a constant speed"),
-                                     ("teleporting", "They disappear and reappear"))
+        prompt = "Watch each loop for a few seconds. Which one makes the bars look like they're walking in stops and starts?"
+        input_type = "single_select"
+        config["options"] = _options(*((f"loop_{n}", f"Loop {n}") for n in range(1, 4)), ("none", "None"))
+        shuffle_options = False
     elif category == "Grids2":
         prompt = "Stare at the + for 5 seconds. What happens to the small circles at the corners?"
         input_type = "radio_plus_count_estimate"
@@ -88,6 +80,16 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
                                    left_label="Left side looks much brighter",
                                    right_label="Right side looks much brighter",
                                    center_label="Both sides look equally bright")
+    elif category == "KineticCamouflage":
+        prompt = ("Watch the stippled grid for 3 seconds (without pausing). Which real object do you perceive "
+                  "moving across the scene, and how clear is the motion-defined shape?")
+        input_type = "radio_plus_slider"
+        objects = [(object_id, object_id.replace("_", " ").replace("-", " ").capitalize())
+                   for object_id in args["object_ids"]]
+        config["options"] = _options(*objects, ("none", "No hidden object / Niciun obiect"))
+        config["slider"] = _slider("Clarity of the motion-camouflaged object", 0, 10,
+                                   left_label="Completely hidden / indistinguishable",
+                                   right_label="Immediately and clearly recognizable in motion")
     else:
         raise ValueError(category)
 
@@ -98,13 +100,10 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
 
 
 def evaluation(category: str, args: dict) -> dict:
-    if category == "Blackhole":
-        passed = {"option_in": ["expanding_outward", "contracting_inward"], "slider_gte": 2, "slider_lte": 10}
-        failed = {"any": [{"option_in": ["completely_still"]}, {"slider_lte": 1}]}
-    elif category == "CafeWall":
-        passed = {"option_in": ["slanted_alternating", "slanted_same", "wavy"],
-                  "slider_abs_gte": 2, "slider_abs_lte": 15}
-        failed = {"any": [{"option_in": ["perfectly_parallel"]}, {"slider_abs_lte": 1}]}
+    if category in ("Blackhole", "CafeWall", "Footsteps"):
+        correct = args["correct_option"]
+        passed = {"option_eq": correct}
+        failed = {"option_not_in": [correct]}
     elif category == "Chromatic":
         roles = args["answer_space"]["swatch_roles"]
         correct = [letter for letter, swatch in roles.items() if swatch["role"] == "adapted"]
@@ -130,11 +129,9 @@ def evaluation(category: str, args: dict) -> dict:
         passed = {"option_not_in": ["none"], "field_in": {"field": "empty_clicks", "value": accepted}}
         failed = {"any": [{"option_in": ["none"]}, {"field_eq": {"field": "empty_clicks", "value": []}}]}
     elif category == "Enigma":
-        passed = {"option_in": args["expected_option"]}
-        failed = {"option_in": ["completely_static"]}
-    elif category == "Footsteps":
-        passed = {"option_in": args["expected_option"]}
-        failed = {"option_in": ["perfectly_constant"]}
+        correct = {"field": "selections", "value": [[args["correct_option"]]]}
+        passed = {"field_in": correct, "option_not_in": ["none"], "none_selected": False}
+        failed = {"any": [{"field_not_in": correct}, {"option_eq": "none"}, {"none_selected": True}]}
     elif category == "Grids2":
         passed = {"option_in": ["some_disappear"], "slider_gte": 10, "slider_lte": 100}
         failed = {"any": [{"option_in": ["all_stay_visible"]}, {"slider_eq": 0}]}
@@ -147,6 +144,10 @@ def evaluation(category: str, args: dict) -> dict:
         side = args["predicted_brighter_side"]
         passed = {"slider_side": side, "slider_abs_gte": 1, "slider_abs_lte": 5}
         failed = {"slider_eq": 0}
+    elif category == "KineticCamouflage":
+        correct = args["actual_object"]
+        passed = {"option_eq": correct, "slider_gte": 2, "slider_lte": 10}
+        failed = {"any": [{"option_not_in": [correct]}, {"slider_lte": 1}]}
     else:
         raise ValueError(category)
 

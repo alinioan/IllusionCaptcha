@@ -7,39 +7,45 @@ import hmac
 import logging
 import os
 import shutil
-import sys
 from dataclasses import dataclass
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Iterable, Iterator
-from unittest.mock import Mock, patch
+from typing import Iterator
 
 import cv2
 import matplotlib
 import numpy as np
-import pygame
-from PIL import Image, ImageDraw, ImageFont, ImageOps
-
-if __package__:
-    from ._challenge_spec import evaluation, presentation
-    from ._chromatic_swatches import build_swatches, draw_swatches, palette_distances
-else:
-    from _challenge_spec import evaluation, presentation
-    from _chromatic_swatches import build_swatches, draw_swatches, palette_distances
+from PIL import Image, ImageDraw, ImageOps
 
 matplotlib.use("Agg")
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("MPLBACKEND", "Agg")
+
+if __package__:
+    from . import _comparison_challenges as comparisons
+    from . import _kinetic_camouflage as kinetic
+    from ._challenge_spec import evaluation, presentation
+    from ._chromatic_swatches import build_swatches, draw_swatches, palette_distances
+else:
+    import _comparison_challenges as comparisons
+    import _kinetic_camouflage as kinetic
+    from _challenge_spec import evaluation, presentation
+    from _chromatic_swatches import build_swatches, draw_swatches, palette_distances
 
 from sorceress import sorceress as sc
 
 
 CATEGORIES = (
     "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
-    "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB",
+    "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB", "KineticCamouflage",
 )
-SOURCE_CATEGORIES = ("Chromatic", "CCOB")
+SOURCE_CATEGORIES = ("Chromatic", "CCOB", "KineticCamouflage")
+COMPARISON_CATEGORIES = {
+    "Blackhole": (comparisons.blackhole, "PNG"),
+    "CafeWall": (comparisons.cafewall, "PNG"),
+    "Enigma": (comparisons.enigma, "PNG"),
+    "Footsteps": (comparisons.footsteps, "GIF"),
+}
 
 CATEGORY_NAMES = {
     "DakinPex": "DakinPexc",
@@ -82,9 +88,10 @@ def _save_png(image: Image.Image, path: Path) -> None:
     clean.save(path, "PNG", optimize=False, compress_level=9)
 
 
-def _save_gif(frames: list[Image.Image], path: Path, duration_ms: int = 33) -> None:
+def _save_gif(frames: list[Image.Image], path: Path, duration_ms: int | list[int] = 33,
+              disposal: int = 2) -> None:
     frames[0].save(path, save_all=True, append_images=frames[1:], duration=duration_ms,
-                   loop=0, disposal=2)
+                   loop=0, disposal=disposal)
 
 
 def _mirror_rotate(image: Image.Image, rng: np.random.Generator) -> tuple[Image.Image, dict]:
@@ -127,9 +134,16 @@ def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[
                 if image.width < minimum_size or image.height < minimum_size:
                     continue
                 image.verify()
+            if category == "KineticCamouflage":
+                kinetic.object_id(path)
+                kinetic.read_silhouette(path)
         except Exception:
             continue
         usable.append((path, {"folder": folder, "file": path.name, "sidecar": None}))
+    if category == "KineticCamouflage":
+        ids = sorted({kinetic.object_id(path) for path, _ in usable})
+        for _, meta in usable:
+            meta["object_ids"] = ids
     return usable
 
 
@@ -188,7 +202,8 @@ def _dakin_panel(rng: np.random.Generator, work: Path, panel_index: int,
     draw = ImageDraw.Draw(image)
     draw.text((10, 81), "Left", fill="black", stroke_width=1, stroke_fill="white")
     draw.text((90, 81), "Right", fill="black", stroke_width=1, stroke_fill="white")
-    image = image.resize((320, 320), Image.Resampling.NEAREST)
+    if image.size != (480, 480):
+        image = image.resize((480, 480), Image.Resampling.NEAREST)
     return image, {"dimension": dimension, "bg_color": bg_color,
                    "black": black, "white": white, "control": control,
                    "target_delta": delta}
@@ -231,81 +246,13 @@ def _render_ccob(src: Path, rng: np.random.Generator) -> tuple[Image.Image, dict
     }
 
 
-def _render_footsteps(rng: np.random.Generator) -> tuple[Image.Image, list[Image.Image], dict]:
-    speed = int(rng.integers(1, 4))
-    canvas_width = speed * int(rng.integers((440 + speed - 1) // speed, 560 // speed + 1))
-    canvas_height = int(rng.integers(360, 441))
-    strip_width = int(rng.integers(8, 17))
-    block_width = int(rng.integers(36, 57))
-    block_height = int(rng.integers(16, 25))
-    y_yellow = int(rng.integers(50, canvas_height // 3))
-    y_blue = int(rng.integers(canvas_height * 2 // 3, canvas_height - block_height - 20))
-
-    surface = pygame.Surface((canvas_width, canvas_height))
-    frames: list[Image.Image] = []
-
-    def capture_flip():
-        rgb = pygame.image.tobytes(surface, "RGB")
-        frame = Image.frombytes("RGB", surface.get_size(), rgb)
-        draw = ImageDraw.Draw(frame)
-        draw.rectangle((canvas_width // 2 - 5, canvas_height // 2 - 5,
-                        canvas_width // 2 + 5, canvas_height // 2 + 5), fill=(220, 30, 30))
-        frames.append(frame)
-
-    frame_limit = int(rng.integers(150, 241))
-
-    def events():
-        if len(frames) >= frame_limit:
-            return [pygame.event.Event(pygame.QUIT)]
-        return []
-
-    pygame.init()
-    with patch.multiple(pygame, quit=Mock()), patch.multiple(
-        pygame.display, set_mode=Mock(return_value=surface), set_caption=Mock(), flip=capture_flip
-    ), patch.object(pygame.event, "get", events), patch.object(pygame.time, "wait", return_value=None), patch.object(pygame.mouse, "get_pressed", return_value=(False, False, False)):
-        sc.footsteps(speed=speed, strip_width=strip_width, block_width=block_width,
-                     block_height=block_height, y_yellow=y_yellow, y_blue=y_blue,
-                     canvas_height=canvas_height, canvas_width=canvas_width)
-
-    if not frames:
-        raise RuntimeError("Sorceress Footsteps produced no captured frames")
-    params = {"speed": speed, "strip_width": strip_width, "block_width": block_width,
-              "block_height": block_height, "y_yellow": y_yellow, "y_blue": y_blue,
-              "canvas_height": canvas_height, "canvas_width": canvas_width,
-              "expected_option": ["stepping_stuttering", "oscillating_back_forth"]}
-    return frames[0], frames, params
-
-
 def _render_category(
     category: str, rng: np.random.Generator, work: Path, source_choice: tuple[Path, dict] | None,
 ) -> tuple[Image.Image | list[Image.Image], dict, str]:
-    if category == "Blackhole":
-        dimensions = (int(rng.integers(600, 901)), int(rng.integers(600, 901)))
-        args = {"outputname": "blackhole", "dimensions": dimensions,
-                "circle_size": int(rng.integers(7, 15)), "frequency": int(rng.integers(3, 6)),
-                "shape": str(rng.choice(("circle", "rectangle"))),
-                "circle_color": _rgb(rng, 0, 36)}
-        sc.blackhole(**args)
-        image = Image.open(work / "blackhole.png").convert("RGB")
-        image, transforms = _mirror_rotate(image, rng)
-        args.update(transforms)
-        args["expected_option"] = ["expanding_outward", "contracting_inward"]
-        return image, args, "PNG"
-
-    if category == "CafeWall":
-        dimension = int(rng.integers(800, 1201))
-        brick = _rgb(rng, 200, 256)
-        bgcolor = _rgb(rng, 0, 71)
-        sc.cafeWall("cafeWall", dimension=dimension, resize=False,
-                    brickcolor=brick, bgcolor=bgcolor)
-        image = Image.open(work / "cafeWall.png").convert("RGB")
-        side = int(rng.integers(600, 801)); left = int(rng.integers(0, dimension - side + 1)); top = int(rng.integers(0, dimension - side + 1))
-        image = image.crop((left, top, left + side, top + side)).resize((800, 800), Image.Resampling.NEAREST)
-        image, transforms = _mirror_rotate(image, rng)
-        args = {"dimension": dimension, "brickcolor": brick, "bgcolor": bgcolor,
-                "crop": [left, top, side, side], "apparent_tilt_pattern": "alternating_wedge",
-                **transforms}
-        return image, args, "PNG"
+    if category in COMPARISON_CATEGORIES:
+        renderer, media_type = COMPARISON_CATEGORIES[category]
+        rendered, args = renderer(rng, work)
+        return rendered, args, media_type
 
     if source_choice is not None:
         src, source_meta = source_choice
@@ -335,25 +282,16 @@ def _render_category(
             panel, meta = _dakin_panel(rng, work, i, bg, i in control_positions)
             panels.append(panel)
             panel_args.append({"panel": i + 1, **meta})
-        grid = Image.new("RGB", (720, 720), (248, 248, 246))
-        positions = [(30, 30), (370, 30), (30, 370), (370, 370)]
-        order = list(range(4)); rng.shuffle(order)
-        try:
-            font = ImageFont.truetype("DejaVuSans-Bold.ttf", 18)
-        except OSError:
-            font = ImageFont.load_default()
-        draw = ImageDraw.Draw(grid)
+        order = list(range(4))
+        rng.shuffle(order)
+        grid, positions = comparisons.panel_grid((480, 480), [f"Panel {index + 1}" for index in order])
         for destination, source_index in zip(positions, order):
             grid.paste(panels[source_index], destination)
-            label_x = destination[0] + 12
-            label_y = destination[1] - 22
-            label = f"Panel {source_index + 1}"
-            draw.text((label_x + 2, label_y + 2), label, font=font, fill=(0, 0, 0))
-            draw.text((label_x, label_y), label, font=font, fill=(255, 255, 255))
         illusion = [i + 1 for i in range(4) if i not in control_positions]
         control = [i + 1 for i in sorted(control_positions)]
         args = {"panel_positions": order, "illusion_panels": illusion,
-                "control_panels": sorted(control), "panels": panel_args}
+                "control_panels": sorted(control), "panels": panel_args,
+                "panel_size": [480, 480], "panel_origins": positions}
         return grid, args, "PNG"
 
     if category == "Dotill":
@@ -376,27 +314,6 @@ def _render_category(
             draw.text((x + 8, y - 13), str(number), fill="white", stroke_width=1, stroke_fill="black")
         args["zone_positions"] = zones
         return image, args, "PNG"
-
-    if category == "Enigma":
-        dimension = int(rng.integers(512, 641)); hue = int(rng.integers(0, 361))
-        hsv = np.zeros((1, 1, 3), dtype=np.uint8); hsv[0, 0] = (hue // 2, int(rng.integers(153, 256)), 255)
-        bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0].tolist()
-        bg = _rgb(rng, 0, 20); line = _rgb(rng, 220, 256)
-        sc.enigma(dimension=dimension, linecolors=line, bgcolor=bg,
-                  circle1=tuple(bgr), circle2=tuple(bgr), centercircle=_rgb(rng, 0, 256),
-                  outputname="enigma", gif=False)
-        image = Image.open(work / "enigma.png").convert("RGB")
-        x, y = image.width // 2, image.height // 2
-        ImageDraw.Draw(image).ellipse((x - 3, y - 3, x + 3, y + 3), fill="red")
-        image, transforms = _mirror_rotate(image, rng)
-        args = {"dimension": dimension, "linecolors": line, "bgcolor": bg,
-                "circle1": tuple(bgr), "circle2": tuple(bgr), "expected_option": ["shimmering_rotation", "pulsing_in_out"],
-                **transforms}
-        return image, args, "PNG"
-
-    if category == "Footsteps":
-        _, frames, args = _render_footsteps(rng)
-        return frames, args, "GIF"
 
     if category == "Grids2":
         line_width = int(rng.integers(3, 8)); line_color = _rgb(rng, 90, 171); fill = int(rng.integers(220, 256))
@@ -438,21 +355,70 @@ def _render_category(
         args["source_image"] = source_meta
         return image, args, "PNG"
 
+    if category == "KineticCamouflage":
+        try:
+            frames, args = kinetic.render(src, rng, source_meta["object_ids"])
+        except ValueError as exc:
+            raise InvalidAsset(str(exc)) from exc
+        args["source_image"] = source_meta
+        return frames, args, "GIF"
+
     raise ValueError(f"unknown category: {category}")
 
 
 def _validate_media(category: str, args: dict, path: Path) -> None:
     if category == "Footsteps" and args["canvas_width"] % args["speed"]:
         raise InvalidAsset("Footsteps canvas width must be a multiple of the speed")
-    if category == "CafeWall" and not min(args["brickcolor"]) > 128 > max(args["bgcolor"]):
-        raise InvalidAsset("CafeWall mortar must be between the light and dark tiles")
+    if category == "CafeWall":
+        dark, mortar, light = args["dark"], args["mortar"], args["light"]
+        if not (dark < light < mortar if args["twin"] else dark < mortar < light):
+            raise InvalidAsset("CafeWall mortar luminance does not match the recorded variant")
     with Image.open(path) as image:
         expected_format = "GIF" if path.suffix == ".gif" else "PNG"
         if image.format != expected_format or image.getexif() or "comment" in image.info:
             raise InvalidAsset("Unexpected media format or metadata")
         if expected_format == "GIF" and (image.n_frames < 2 or image.info.get("loop") != 0):
             raise InvalidAsset("Animated media must have multiple frames and loop")
-        if category == "CCOB":
+        if category == "KineticCamouflage":
+            if image.size != (kinetic.SIZE, kinetic.SIZE) or image.n_frames != kinetic.FRAME_COUNT:
+                raise InvalidAsset(f"KineticCamouflage must have {kinetic.FRAME_COUNT} frames at {kinetic.SIZE} by {kinetic.SIZE}")
+            positions = np.asarray(args["motion_path"])
+            speed = np.linalg.norm(np.roll(positions, -1, axis=0) - positions, axis=1)
+            if np.any((speed < 2) | (speed > 6)):
+                raise InvalidAsset("KineticCamouflage movement is outside 2–6 pixels per frame")
+            object_width, _ = args["object_mask"]["size"]
+            for path, (width, height) in zip(args["distractor_paths"], args["distractor_sizes"], strict=True):
+                x, y = np.asarray(path).T
+                gap = np.maximum(positions[:, 0] - x - width, x - positions[:, 0] - object_width)
+                if np.any(gap < kinetic.DISTRACTOR_GAP) or np.any(
+                    (x < 0) | (y < 0) | (x + width > kinetic.SIZE) | (y + height > kinetic.SIZE)
+                ):
+                    raise InvalidAsset("KineticCamouflage distractor left its lane or came too close to the object")
+            palette = set(args["palette"])
+            block_size = args["blockSize"]
+            for index, duration in enumerate(kinetic.frame_durations()):
+                image.seek(index)
+                if image.info.get("duration") != duration:
+                    raise InvalidAsset("KineticCamouflage frame duration changed in encoding")
+                grid = np.asarray(image.convert("RGB"))[::block_size, ::block_size]
+                if not {tuple(color) for color in grid.reshape(-1, 3)} <= palette:
+                    raise InvalidAsset("KineticCamouflage uses colors outside the shared palette")
+        elif category == "CafeWall":
+            pixels = np.asarray(image)
+            margin = args["marker_margin"]
+            for line in args["highlighted_lines"]:
+                width = args["mortar_width"]
+                y = line * args["row_height"] - width // 2
+                if not (pixels[y:y + width, margin:] == args["mortar"]).all():
+                    raise InvalidAsset("CafeWall highlighted mortar must remain horizontal and unaltered")
+        elif category == "Footsteps":
+            if image.n_frames != args["canvas_width"] // args["speed"]:
+                raise InvalidAsset("Footsteps loops must contain one complete pass of the bars")
+            for index in range(image.n_frames):
+                image.seek(index)
+                if image.info.get("duration") != args["frame_duration_ms"]:
+                    raise InvalidAsset("Footsteps frame timing changed in encoding")
+        elif category == "CCOB":
             pixels = np.asarray(image.convert("L"))
             width = args["plateau_width"]
             gray = args["plateau_gray"]
@@ -511,9 +477,11 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
 
                 asset_id = _opaque_id(seed, session_id, index, category)
                 path = work / f"{asset_id}.{media_type.lower()}"
-                if media_type == "GIF":
-                    duration_ms = args["Gifduration"] * 1000 if category == "Chromatic" else 33
-                    _save_gif(rendered, path, duration_ms)
+                if category == "KineticCamouflage":
+                    _save_gif(rendered, path, kinetic.frame_durations(), disposal=1)
+                elif media_type == "GIF":
+                    duration_ms = args["Gifduration"] * 1000 if category == "Chromatic" else args["frame_duration_ms"]
+                    _save_gif(rendered, path, duration_ms, disposal=1 if category == "Footsteps" else 2)
                 else:
                     _save_png(rendered, path)
                 outputs = [(path, None)]
@@ -543,7 +511,8 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
     answer_space.update({key: args[key] for key in ("panel_positions", "illusion_panels", "control_panels",
                                                    "zone_positions", "fixation_xy", "expected_option",
                                                    "apparent_tilt_pattern", "predicted_brighter_side",
-                                                   "illusion_predicted_side")
+                                                   "illusion_predicted_side", "actual_object",
+                                                   "correct_option", "panel_order")
                          if key in args})
     generation = {"seed_ref": f"hmac:{session_id}:{index}",
                   "transforms": {k: v for k, v in args.items() if k in ("mirror_x", "rotate_deg", "crop")},
@@ -551,8 +520,15 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
                   "validation": {"passed": True, "attempts": attempt}}
     if category == "CCOB":
         generation["renderer"] = {"function": "cornsweet_profile", "args": args}
+    elif category == "KineticCamouflage":
+        generation["renderer"] = {"function": "kinetic_camouflage", "args": args}
+    elif category in COMPARISON_CATEGORIES:
+        renderer, _ = COMPARISON_CATEGORIES[category]
+        generation["renderer"] = {"function": renderer.__name__, "args": args}
+        function = "cafeWall" if category == "CafeWall" else renderer.__name__
+        generation["sorceress"] = {"version": "1.8.8", "function": function, "args": args["library_args"]}
     else:
-        functions = {"CafeWall": "cafeWall", "DakinPexc": "dakinPex"}
+        functions = {"DakinPexc": "dakinPex"}
         generation["sorceress"] = {"version": "1.8.8", "function": functions.get(category, category.lower()),
                                    "args": args}
     if source_choice is not None:

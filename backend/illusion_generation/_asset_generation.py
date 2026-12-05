@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -20,8 +20,10 @@ else:
 
 CATEGORIES = (
     "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
-    "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB",
+    "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB", "KineticCamouflage",
 )
+SOURCE_RENDERED = ("CCOB", "KineticCamouflage")
+DELEGATED_CATEGORIES = (*SOURCE_RENDERED, "Blackhole", "CafeWall", "DakinPexc", "Enigma", "Footsteps")
 
 
 def derive_seed(secret: bytes, session_id: str, index: int, category: str) -> int:
@@ -31,78 +33,6 @@ def derive_seed(secret: bytes, session_id: str, index: int, category: str) -> in
 
 def _save_png(image: Image.Image, path: Path) -> None:
     image.save(path, "PNG", optimize=False, compress_level=9)
-
-
-def _rgb(rng: np.random.Generator, lo: int, hi: int) -> tuple[int, int, int]:
-    return tuple(int(v) for v in rng.integers(lo, hi + 1, size=3))
-
-
-def _cafe_wall(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w, h = size
-    tile_w = int(rng.integers(40, 91)); row_h = int(rng.integers(max(24, int(.6 * tile_w)), int(1.01 * tile_w)))
-    mortar = int(max(2, rng.integers(3, 9) * row_h // 100))
-    shift_frac = float(rng.uniform(.20, .35)); period = 2 * tile_w
-    light = _rgb(rng, 200, 255); dark = _rgb(rng, 0, 70)
-    mortar_rgb = tuple(int(round((l + d) / 2)) for l, d in zip(light, dark))
-    mirror = bool(rng.integers(0, 2)); rows = int(rng.integers(8, 15))
-    image = Image.new("RGB", size, mortar_rgb); draw = ImageDraw.Draw(image)
-    direction = -1 if mirror else 1
-    for row in range(rows + 2):
-        y = row * row_h - row_h
-        offset = int(direction * shift_frac * period) if row % 2 else 0
-        for col in range(-3, w // tile_w + 4):
-            x = col * tile_w + offset
-            fill = dark if (row + col) % 2 else light
-            draw.rectangle((x, y, x + tile_w - 1, y + row_h - mortar - 1), fill=fill)
-    return image, {"canvas": list(size), "tile_w": tile_w, "row_h": row_h, "mortar_px": mortar,
-                   "shift_frac": shift_frac, "light": light, "dark": dark, "mortar": mortar_rgb,
-                   "rows": rows, "mirror_x": mirror}
-
-
-def _blackhole(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w, h = size
-    y, x = np.mgrid[:h, :w]
-    cx, cy = w / 2, h / 2
-    radius = min(w, h) * float(rng.uniform(.30, .42))
-    dist = np.sqrt(((x-cx)/(radius))**2 + ((y-cy)/(radius))**2)
-    color = np.array(_rgb(rng, 0, 60), dtype=np.uint8)
-    t = np.clip(dist, 0, 1)[..., None]
-    field = np.array(245, dtype=np.float32)
-    arr = (field*(1-t) + color*t).clip(0,255).astype(np.uint8)
-    if arr.shape[2] == 1:
-        arr = np.repeat(arr, 3, axis=2)
-    circle_size = int(rng.integers(7, 15)); frequency = int(rng.integers(3, 6)); pitch = circle_size * frequency
-    draw = ImageDraw.Draw(Image.fromarray(arr, "RGB"))
-    dot = tuple(int(v) for v in rng.integers(0, 61, size=3)); shape = "circle" if rng.integers(0,2) else "rectangle"
-    for yy in range(pitch//2, h, pitch):
-        for xx in range(pitch//2, w, pitch):
-            if shape == "circle": draw.ellipse((xx-circle_size, yy-circle_size, xx+circle_size, yy+circle_size), fill=dot)
-            else: draw.rectangle((xx-circle_size, yy-circle_size, xx+circle_size, yy+circle_size), fill=dot)
-    return draw._image, {"canvas": list(size), "circle_size": circle_size, "frequency": frequency, "shape": shape, "circle_color": dot}
-
-
-def _dakin(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w, h = size; pw, ph = w//2, h//2
-    canvas = Image.new("RGB", size, 245); draw = ImageDraw.Draw(canvas)
-    illusion_panels=[]; control_panels=[]
-    for panel in range(4):
-        r, c = divmod(panel, 2); ox, oy = c*pw, r*ph
-        bg = int(rng.integers(90,171)); control = panel == int(rng.integers(0,4))
-        draw.rectangle((ox, oy, ox+pw-1, oy+ph-1), fill=(bg,bg,bg))
-        draw.line((ox+pw//2, oy, ox+pw//2, oy+ph), fill=190, width=3)
-        draw.line((ox, oy+ph//2, ox+pw, oy+ph//2), fill=190, width=3)
-        gap = pw//6
-        left = (ox+gap, oy+ph//2-ph//6, ox+pw//2-gap//2, oy+ph//2+ph//6)
-        right = (ox+pw//2+gap//2, oy+ph//2-ph//6, ox+pw-gap, oy+ph//2+ph//6)
-        left_gray = bg if not control else bg-int(rng.integers(10,21))
-        right_gray = bg
-        draw.rectangle(left, fill=(left_gray,left_gray,left_gray), outline=(20,20,20), width=4)
-        draw.rectangle(right, fill=(right_gray,right_gray,right_gray), outline=(240,240,240), width=4)
-        draw.text((ox+8, oy+8), f"Panel {panel+1}", fill=(255,255,255) if bg<160 else (0,0,0))
-        (control_panels if control else illusion_panels).append(panel+1)
-    if not control_panels:
-        control_panels=[4]; illusion_panels.remove(4)
-    return canvas, {"illusion_panels": illusion_panels, "control_panels": control_panels}
 
 
 def _dotill(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
@@ -128,42 +58,6 @@ def _dotill(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Imag
         draw.ellipse((cx-10,cy-10,cx+10,cy+10),fill=(230,230,230),outline=(40,40,40))
         draw.text((cx-3,cy-7),str(i),fill=(20,20,20))
     return canvas,{"grid_size":grid,"square_size":square,"lane_width":lane,"empty_zones":zones,"decoy_zone":decoy_zone}
-
-
-def _enigma(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w,h=size
-    canvas=Image.new("RGB",size,(8,8,8))
-    draw=ImageDraw.Draw(canvas)
-    cx,cy=w//2,h//2
-    spokes=int(rng.integers(36,73))
-    ring_count=int(rng.integers(3,6))
-    max_r=min(w,h)//2-20
-    for i in range(spokes):
-        a=2*np.pi*i/spokes
-        ex=int(cx+max_r*np.cos(a)); ey=int(cy+max_r*np.sin(a))
-        draw.line((cx,cy,ex,ey),fill=(235,235,235),width=int(rng.integers(1,4)))
-    hue=float(rng.integers(0,361)); sat=float(rng.uniform(.6,1))
-    base=Image.new("HSV",(1,1),(int(hue/2),int(sat*255),255)).convert("RGB").getpixel((0,0))
-    for i in range(ring_count):
-        r1=max_r*(ring_count-i)/(ring_count+1)
-        lum=max(140,min(255,220+i*4)); color=tuple(int(v*lum/255) for v in base)
-        draw.ellipse((cx-r1,cy-r1,cx+r1,cy+r1),outline=color,width=max(6,int(rng.integers(6,15))))
-    draw.ellipse((cx-5,cy-5,cx+5,cy+5),fill=(255,30,30))
-    return canvas,{"dimension":list(size),"spoke_count":spokes,"ring_count":ring_count,"ring_colors":base}
-
-
-def _footsteps(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w,h=size; speed=int(rng.integers(1,4)); strip=int(rng.integers(8,17)); block_w=int(rng.integers(36,57)); block_h=int(rng.integers(16,25)); frames=[]
-    phase=int(rng.integers(0,w)); duration=int(rng.integers(6,11)); count=max(12,duration*30)
-    for t in range(count):
-        image=Image.new("RGB",size,(220,220,220)); draw=ImageDraw.Draw(image)
-        for x in range(-strip,w+strip,strip*2): draw.rectangle((x,0,x+strip,h),fill=(35,35,35))
-        x=(phase+t*speed)%w
-        draw.rectangle((x-block_w//2,h*.35,x+block_w//2,h*.35+block_h),fill=(235,210,40))
-        draw.rectangle((x-block_w//2,h*.65,x+block_w//2,h*.65+block_h),fill=(50,80,230))
-        draw.rectangle((w//2-5,h//2-5,w//2+5,h//2+5),fill=(220,30,30))
-        frames.append(image)
-    return frames, {"speed":speed,"strip_width":strip,"block_width":block_w,"block_height":block_h,"loop_seconds":duration,"true_velocity_px_per_frame":speed}
 
 
 def _grids2(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
@@ -219,6 +113,7 @@ class GeneratedAsset:
     assets: dict
     generation: dict
     evaluation: dict
+    presentation: dict = field(default_factory=dict)
 
 
 def generate_asset(category: str, secret: bytes, session_id: str, index: int, out_dir: Path,
@@ -228,33 +123,18 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int, ou
         raise ValueError(f"unknown category: {category}")
     out_dir.mkdir(parents=True, exist_ok=True)
     seed = derive_seed(secret, session_id, index, category)
-    if category == "CCOB":
+    if category in DELEGATED_CATEGORIES:
         generated = _source_generator().generate_asset(category, secret, session_id, index, out_dir,
                                                         source_dir, source_choices=source_choices)
-        metadata = {**generated.generation, "seed": seed,
-                    "params": generated.generation["renderer"]["args"]}
-        return GeneratedAsset(category, list(generated.assets), metadata, generated.evaluation)
+        renderer = generated.generation.get("renderer") or generated.generation["sorceress"]
+        metadata = {**generated.generation, "seed": seed, "params": renderer["args"]}
+        return GeneratedAsset(category, list(generated.assets), metadata, generated.evaluation, generated.presentation)
     rng = np.random.default_rng(seed)
     asset_id = hashlib.sha256(f"{seed}|{session_id}|{index}".encode()).hexdigest()[:20]
 
-    if category == "CafeWall":
-        image, params = _cafe_wall(rng, (900,900)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"option_in":["slanted_alternating","slanted_same","wavy"],"slider_abs_gte":2},"fail_rules":{"option_in":["perfectly_parallel"],"slider_abs_lte":1}}
-    elif category == "Blackhole":
-        image,params=_blackhole(rng,(720,720)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"option_in":["expanding_outward","contracting_inward"],"slider_gte":2},"fail_rules":{"option_in":["completely_still"],"slider_lte":1}}
-    elif category == "DakinPexc":
-        image,params=_dakin(rng,(640,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"panel_count_gte":2},"fail_rules":{"option_in":["none"]}}
-    elif category == "Dotill":
+    if category == "Dotill":
         image,params=_dotill(rng,(640,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
         evaluation={"pass_rules":{"empty_click_count_gte":2},"fail_rules":{"option_in":["none"]}}
-    elif category == "Enigma":
-        image,params=_enigma(rng,(640,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"option_in":["shimmering_rotation","pulsing_in_out"]},"fail_rules":{"option_in":["completely_static"]}}
-    elif category == "Footsteps":
-        frames,params=_footsteps(rng,(480,400)); path=out_dir/f"{asset_id}.gif"; frames[0].save(path,save_all=True,append_images=frames[1:],duration=33,loop=0,disposal=2)
-        evaluation={"pass_rules":{"option_in":["stepping_stuttering","oscillating_back_forth"]},"fail_rules":{"option_in":["perfectly_constant"]}}
     elif category == "Grids2":
         image,params=_grids2(rng,(340,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
         evaluation={"pass_rules":{"option_in":["some_disappear"],"slider_gte":10},"fail_rules":{"option_in":["all_stay_visible"],"slider_lte":0}}
@@ -279,13 +159,16 @@ def build_manifest(category_count: dict[str,int] | None, secret: bytes, session_
     entries=[]; index=0
     for category,count in category_count.items():
         source_choices = None
-        if category == "CCOB" and count > 1:
-            seed = derive_seed(secret, session_id, 0, "CCOB:sources")
+        if category in SOURCE_RENDERED and count > 1:
+            seed = derive_seed(secret, session_id, 0, f"{category}:sources")
             source_choices = _source_generator()._cycle_sources(category, np.random.default_rng(seed), source_dir)
         for _ in range(count):
             generated=generate_asset(category,secret,session_id,index,out_dir,source_dir,
                                      source_choices=source_choices)
             challenge_id=hashlib.sha256(f"{session_id}|{index}|{category}|{generated.generation['seed']}".encode()).hexdigest()[:24]
-            entries.append({"challenge_id":challenge_id,"category":category,"media_type":"single_image" if not category=="Footsteps" else "animated","assets":generated.assets,"generation":generated.generation,"evaluation":generated.evaluation})
+            media_type = "animated" if category in ("Footsteps", "KineticCamouflage") else "single_image"
+            entries.append({"challenge_id": challenge_id, "category": category, "media_type": media_type,
+                            "assets": generated.assets, "generation": generated.generation,
+                            "evaluation": generated.evaluation, **generated.presentation})
             index+=1
     return {"session_id":session_id,"challenges":entries}
