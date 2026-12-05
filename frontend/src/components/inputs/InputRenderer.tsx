@@ -2,6 +2,7 @@ import React from 'react';
 import { ChallengeDefinition } from '../../types/challenge.types';
 import {Wheel} from "@uiw/react-color";
 import {PulsingHoleCanvas} from "./PulsingHoleCanvas";
+import {ColorPickerBox} from "./ColorPickerBox";
 
 interface InputRendererProps {
     challenge: ChallengeDefinition;
@@ -130,46 +131,11 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
     //     );
     // }
     if (inputType === 'swatch_selector') {
-        const hasPicked = typeof value === 'string' && value.startsWith('#');
-        const wheelColor = hasPicked ? value : '#FFFFFF';
-
         return (
-            <div className="flex flex-col items-center justify-between gap-6 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-5 sm:flex-row">
-                <div className="shrink-0">
-                    <Wheel
-                        color={wheelColor}
-                        onChange={(color) => onChange(color.hex.toUpperCase())}
-                    />
-                </div>
-
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_4px_rgba(15,23,42,0.04)]">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          CULOARE SELECTATĂ
-        </span>
-
-                    {hasPicked ? (
-                        <>
-                            <div
-                                className="h-24 w-24 rounded-2xl border border-slate-300/80 shadow-inner transition-colors"
-                                style={{ backgroundColor: value }}
-                            />
-                            <span className="tabular-nums-ui rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-800">
-              {value}
-            </span>
-                        </>
-                    ) : (
-                        <>
-                            <div
-                                aria-label="Nicio culoare selectată încă"
-                                className="checkerboard-empty flex h-24 w-24 items-center justify-center rounded-2xl border border-dashed border-slate-300"
-                            />
-                            <span className="tabular-nums-ui text-xs font-medium text-slate-500">
-              Alege de pe cerc
-            </span>
-                        </>
-                    )}
-                </div>
-            </div>
+            <ColorPickerBox
+                value={typeof value === 'string' ? value : null}
+                onChange={(hex) => onChange(hex)}
+            />
         );
     }
 
