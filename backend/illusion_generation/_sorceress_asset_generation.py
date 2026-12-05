@@ -11,15 +11,16 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Iterable
+from typing import Iterable, Iterator
 from unittest.mock import Mock, patch
 
 import cv2
-import imageio
 import matplotlib
 import numpy as np
 import pygame
 from PIL import Image, ImageDraw, ImageFont
+
+from _chromatic_swatches import build_swatches, draw_swatches
 
 matplotlib.use("Agg")
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -32,6 +33,7 @@ CATEGORIES = (
     "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
     "Enigma", "Eyecolour", "Footsteps", "Grids2", "Whiteill", "CCOB",
 )
+SOURCE_CATEGORIES = ("Chromatic", "Eyecolour", "CCOB")
 
 CATEGORY_NAMES = {
     "DakinPex": "DakinPexc",
@@ -95,9 +97,7 @@ def _source_root(source_dir: str | Path | None) -> Path:
     return (Path(__file__).resolve().parent / "source_images").resolve()
 
 
-def choose_source_image(category: str, rng: np.random.Generator,
-                         source_dir: str | Path | None = None,
-                         no_repeat_last: int = 50) -> tuple[Path, dict] | None:
+def _usable_sources(category: str, source_dir: str | Path | None) -> list[tuple[Path, dict]]:
     folder = CATEGORY_NAMES.get(category, category).lower()
     root = _source_root(source_dir)
     category_dir = root / folder
@@ -106,39 +106,50 @@ def choose_source_image(category: str, rng: np.random.Generator,
         if legacy_dir.is_dir():
             category_dir = legacy_dir
     if not category_dir.is_dir():
-        return None
+        return []
 
-    usable: list[Path] = []
+    usable = []
     extensions = {".png", ".jpg", ".jpeg"}
     for path in sorted(category_dir.iterdir()):
         if path.suffix.lower() not in extensions:
+            continue
+        sidecar = path.with_suffix(".json") if category == "Eyecolour" else None
+        if sidecar is not None and not sidecar.is_file():
             continue
         try:
             with Image.open(path) as image:
                 if image.width < 400 or image.height < 400:
                     continue
                 image.verify()
-            usable.append(path)
         except Exception:
             continue
+        usable.append((path, {"folder": folder, "file": path.name,
+                              "sidecar": sidecar.name if sidecar else None}))
+    return usable
+
+
+def choose_source_image(category: str, rng: np.random.Generator,
+                        source_dir: str | Path | None = None,
+                        no_repeat_last: int = 50) -> tuple[Path, dict] | None:
+    """Choose a single source. The legacy no_repeat_last argument is retained for callers."""
+    usable = _usable_sources(category, source_dir)
     if not usable:
         return None
+    return usable[int(rng.integers(len(usable)))]
 
-    if category == "Eyecolour":
-        usable = [path for path in usable if path.with_suffix(".json").is_file()]
-        if not usable:
-            return None
 
-    candidates = usable[:]
-    if no_repeat_last:
-        candidates = usable
-    index = int(rng.integers(0, len(candidates)))
-    path = candidates[index]
-
-    sidecar = None
-    if category == "Eyecolour":
-        sidecar = path.with_suffix(".json")
-    return path, {"folder": folder, "file": path.name, "sidecar": sidecar.name if sidecar else None}
+def _cycle_sources(category: str, rng: np.random.Generator,
+                   source_dir: str | Path | None) -> Iterator[tuple[Path, dict]]:
+    usable = _usable_sources(category, source_dir)
+    previous = None
+    while usable:
+        order = rng.permutation(len(usable))
+        if len(order) > 1 and order[0] == previous:
+            swap = int(rng.integers(1, len(order)))
+            order[0], order[swap] = order[swap], order[0]
+        for index in order:
+            yield usable[index]
+        previous = order[-1]
 
 
 def _copy_source(src: Path, work: Path, resize_to: tuple[int, int] | None = None) -> Path:
@@ -244,8 +255,9 @@ def _render_footsteps(rng: np.random.Generator) -> tuple[Image.Image, list[Image
     return frames[0], frames, params
 
 
-def _render_category(category: str, rng: np.random.Generator, work: Path,
-                     source_dir: str | Path | None) -> tuple[Image.Image | list[Image.Image], dict, str]:
+def _render_category(
+    category: str, rng: np.random.Generator, work: Path, source_choice: tuple[Path, dict] | None,
+) -> tuple[Image.Image | list[Image.Image], dict, str]:
     if category == "Blackhole":
         dimensions = (int(rng.integers(600, 901)), int(rng.integers(600, 901)))
         args = {"outputname": "blackhole", "dimensions": dimensions,
@@ -272,56 +284,24 @@ def _render_category(category: str, rng: np.random.Generator, work: Path,
                 "crop": [left, top, side, side], **transforms}
         return image, args, "PNG"
 
-    if category in ("Chromatic", "Eyecolour", "CCOB"):
-        choice = choose_source_image(category, rng, source_dir)
-        if choice is None:
-            raise MissingSourceImage(f"{category} source folder has no usable images")
-        src, source_meta = choice
+    if source_choice is not None:
+        src, source_meta = source_choice
 
     if category == "Chromatic":
         copied = _copy_source(src, work, (640, 640))
-        method = str(rng.choice(("CMCCAT2000", "Von Kries")))
-        xyz_w = tuple(int(v) for v in np.asarray((110, 75, 35)) * rng.uniform(.97, 1.03, 3))
-        xyz_wr = tuple(int(v) for v in np.asarray((200, 120, 75)) * rng.uniform(.97, 1.03, 3))
-        la = int(rng.integers(1600, 2201)); duration = int(rng.integers(6, 9))
-        sc.chromatic(str(copied), circle=True, method=method, gif=True,
-                     Gifduration=duration, XYZ_w=xyz_w, XYZ_wr=xyz_wr, L_A=la)
-        adapted = Image.open(work / "chromatic" / "adapted_img.png").convert("RGB")
-        gray = Image.open(work / "chromatic" / "grayscale_img.png").convert("RGB")
-        source = Image.open(copied).convert("RGB")
-        target = (source.width // 2 - 40, source.height // 2 - 40, source.width // 2 + 40, source.height // 2 + 40)
-        raw = tuple(int(v) for v in np.asarray(source.crop(target)).mean(axis=(0, 1)))
-        adapted_rgb = tuple(int(v) for v in np.asarray(adapted.crop(target)).mean(axis=(0, 1)))
-        distractors = [(max(0, adapted_rgb[0] - 18), adapted_rgb[1], min(255, adapted_rgb[2] + 18)),
-                       (adapted_rgb[0], max(0, adapted_rgb[1] - 18), adapted_rgb[2])]
-        roles = ["raw", "adapted", "distractor", "distractor"]
-        rng.shuffle(roles)
-        letters = "ABCD"
-        swatches = {}
-        distractor_index = 0
-        for letter, role in zip(letters, roles):
-            if role == "raw":
-                swatch_rgb = raw
-            elif role == "adapted":
-                swatch_rgb = adapted_rgb
-            else:
-                swatch_rgb = distractors[distractor_index]
-                distractor_index += 1
-            swatches[letter] = {"role": role, "rgb": swatch_rgb}
-        canvas = Image.new("RGB", (640, 520), (255, 255, 255))
-        canvas.paste(adapted, (0, 0))
-        draw = ImageDraw.Draw(canvas)
-        for i, letter in enumerate(letters):
-            box = (i * 160 + 20, 470, i * 160 + 140, 510)
-            draw.rectangle(box, fill=tuple(swatches[letter]["rgb"]), outline=(20, 20, 20), width=2)
-            draw.text((i * 160 + 74, 446), letter, fill=(0, 0, 0))
-        gif_path = work / "chromatic.gif"
-        imageio.mimsave(gif_path, [np.asarray(adapted), np.asarray(gray)],
-                        duration=duration, loop=0)
-        args = {"method": method, "Gifduration": duration, "XYZ_w": xyz_w,
-                "XYZ_wr": xyz_wr, "L_A": la, "source_image": source_meta,
-                "target_region": list(target), "answer_space": {"swatch_roles": swatches}}
-        return canvas, args, "GIF_CANVAS"
+        settings = {"method": "CMCCAT2000", "Gifduration": 7, "XYZ_w": (110, 75, 35),
+                    "XYZ_wr": (200, 120, 75), "L_A": 2000}
+        sc.chromatic(str(copied), circle=True, gif=True, **settings)
+        with Image.open(src) as source:
+            swatches = build_swatches(source, rng)
+
+        frames = []
+        for filename in ("adapted_img.png", "grayscale_img.png"):
+            with Image.open(work / "chromatic" / filename) as frame:
+                frames.append(draw_swatches(frame.convert("RGB"), swatches, indexed=True))
+        args = {**settings, "source_image": source_meta,
+                "answer_space": {"swatch_roles": swatches}}
+        return frames, args, "GIF"
 
     if category == "DakinPexc":
         control_count = int(rng.integers(0, 2))
@@ -458,6 +438,7 @@ def _render_category(category: str, rng: np.random.Generator, work: Path,
 
     if category == "CCOB":
         image, args = _ccob_profile(rng)
+        args["source_image"] = source_meta
         return image, args, "PNG"
 
     raise ValueError(f"unknown category: {category}")
@@ -472,9 +453,9 @@ def _evaluation(category: str, args: dict) -> dict:
                 "fail_rules": {"option_in": ["completely_still"], "slider_lte": 1}}
     if category == "Chromatic":
         roles = args["answer_space"]["swatch_roles"]
-        adapted = next(k for k, v in roles.items() if v["role"] == "adapted")
-        raw = next(k for k, v in roles.items() if v["role"] == "raw")
-        return {"pass_rules": {"swatch_in": [adapted]}, "fail_rules": {"swatch_in": [raw]}}
+        adapted = [letter for letter, swatch in roles.items() if swatch["role"] == "adapted"]
+        incorrect = [letter for letter in roles if letter not in adapted]
+        return {"pass_rules": {"swatch_in": adapted}, "fail_rules": {"swatch_in": incorrect}}
     if category == "DakinPexc":
         return {"pass_rules": {"panel_count_gte": 2}, "fail_rules": {"option_in": ["none"]}}
     if category == "Dotill":
@@ -500,17 +481,26 @@ def _evaluation(category: str, args: dict) -> dict:
 
 
 def generate_asset(category: str, secret: bytes, session_id: str, index: int,
-                   out_dir: str | Path, source_dir: str | Path | None = None) -> GeneratedAsset:
+                   out_dir: str | Path, source_dir: str | Path | None = None, *,
+                   source_choices: Iterator[tuple[Path, dict]] | None = None) -> GeneratedAsset:
     category = category if category in CATEGORIES else CATEGORY_NAMES.get(category, category)
     seed = derive_seed(secret, session_id, index, category)
     rng = np.random.default_rng(seed)
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    source_choice = None
+    if category in SOURCE_CATEGORIES:
+        if source_choices is None:
+            source_choice = choose_source_image(category, rng, source_dir)
+        else:
+            source_choice = next(source_choices, None)
+        if source_choice is None:
+            raise MissingSourceImage(f"{category} source folder has no usable images")
 
     with TemporaryDirectory() as workdir:
         work = Path(workdir)
         old_cwd = Path.cwd(); os.chdir(work)
         try:
-            rendered, args, media_type = _render_category(category, rng, work, source_dir)
+            rendered, args, media_type = _render_category(category, rng, work, source_choice)
         finally:
             os.chdir(old_cwd)
 
@@ -518,18 +508,8 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
         assets = []
         if media_type == "GIF":
             path = out_dir / f"{asset_id}.gif"
-            _save_gif(rendered, path)
-            assets.append({"id": "img_1", "url": f"/assets/{path.name}", "label": None})
-        elif media_type == "GIF_CANVAS":
-            path = out_dir / f"{asset_id}.gif"
-            source_adapted = work / "chromatic" / "adapted_img.png"
-            gray = work / "chromatic" / "grayscale_img.png"
-            if source_adapted.exists() and gray.exists():
-                adapted = Image.open(source_adapted).convert("RGB")
-                gray_image = Image.open(gray).convert("RGB")
-                _save_gif([adapted, gray_image], path, int(args["Gifduration"] * 1000))
-            else:
-                _save_gif([rendered, rendered], path)
+            duration_ms = args["Gifduration"] * 1000 if category == "Chromatic" else 33
+            _save_gif(rendered, path, duration_ms)
             assets.append({"id": "img_1", "url": f"/assets/{path.name}", "label": None})
         else:
             path = out_dir / f"{asset_id}.png"
@@ -553,10 +533,14 @@ def build_manifest(category_count: dict[str, int] | None, secret: bytes, session
     failures = []
     for category, count in category_count.items():
         public_category = CATEGORY_NAMES.get(category, category)
+        source_choices = None
+        if count > 1 and public_category in SOURCE_CATEGORIES:
+            source_seed = derive_seed(secret, session_id, 0, f"{public_category}:sources")
+            source_choices = _cycle_sources(public_category, np.random.default_rng(source_seed), source_dir)
         for _ in range(count):
             try:
                 generated = generate_asset(public_category, secret, session_id, index,
-                                           out_dir, source_dir)
+                                           out_dir, source_dir, source_choices=source_choices)
             except MissingSourceImage as exc:
                 if allow_missing_sources:
                     failures.append({"category": public_category, "error": str(exc)})

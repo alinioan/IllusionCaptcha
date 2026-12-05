@@ -12,6 +12,8 @@ from typing import Callable
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from _chromatic_swatches import build_swatches, draw_swatches
+
 
 CATEGORIES = (
     "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
@@ -216,13 +218,14 @@ def _chromatic(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.I
     colors=[(220,60,80),(60,180,220),(240,190,60),(100,160,90),(180,90,220),(60,120,190)]
     for i,c in enumerate(colors):
         x=i%(3)*w//3; y=(i//3)*h//2; draw.rectangle((x,y,x+w//3-1,y+h//2-1),fill=c)
-    target=(w//2,h//2, w//2+40,h//2+40); raw=(210,90,70); adapted=(120,160,220)
-    draw.rectangle(target,fill=raw)
-    roles=["raw","adapted","distractor","distractor"]
-    rng.shuffle(roles); letters="ABCD"; swatches={}
-    for i,(letter,role) in enumerate(zip(letters,roles)):
-        swatches[letter]={"role":role,"rgb": {"raw":raw,"adapted":adapted,"distractor":(170,120,190 if i%2 else 80)}[role]}
-    return canvas,{"swatch_roles":swatches,"adapted_swatch":next(k for k,v in swatches.items() if v["role"]=="adapted"),"raw_swatch":next(k for k,v in swatches.items() if v["role"]=="raw")}
+    draw.rectangle((w // 2, h // 2, w // 2 + 40, h // 2 + 40), fill=(210, 90, 70))
+    swatches = build_swatches(canvas, rng)
+    params = {
+        "swatch_roles": swatches,
+        "adapted_swatch": next(letter for letter, swatch in swatches.items() if swatch["role"] == "adapted"),
+        "raw_swatch": next(letter for letter, swatch in swatches.items() if swatch["role"] == "raw"),
+    }
+    return draw_swatches(canvas, swatches), params
 
 
 @dataclass(frozen=True)
@@ -273,8 +276,9 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int, ou
         evaluation={"pass_rules":{"slider_side":"right" if params["predicted_brighter_side"]=="right" else "left","slider_abs_gte":1},"fail_rules":{"slider_abs_lte":0}}
     else:
         image,params=_chromatic(rng,(640,480)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        adapted=params["adapted_swatch"]
-        evaluation={"pass_rules":{"option_in":[adapted]},"fail_rules":{"option_in":[params["raw_swatch"]]}}
+        adapted = params["adapted_swatch"]
+        incorrect = [letter for letter in params["swatch_roles"] if letter != adapted]
+        evaluation = {"pass_rules": {"option_in": [adapted]}, "fail_rules": {"option_in": incorrect}}
 
     assets={"id":"img_1","url":f"/assets/{path.name}","label":None}
     generation={"template_id":category.lower()+".v1","seed":seed,"params":params,"renderer":{"type":"custom","version":"1.0.0"},"validation":{"passed":True,"attempts":1}}
