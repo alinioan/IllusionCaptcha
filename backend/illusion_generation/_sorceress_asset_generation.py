@@ -36,7 +36,7 @@ from sorceress import sorceress as sc
 
 
 CATEGORIES = (
-    "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
+    "Blackhole", "CafeWall", "Chromatic", "DakinPexc",
     "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB", "KineticCamouflage",
 )
 SOURCE_CATEGORIES = ("Chromatic", "CCOB", "KineticCamouflage")
@@ -294,27 +294,6 @@ def _render_category(
                 "panel_size": [480, 480], "panel_origins": positions}
         return grid, args, "PNG"
 
-    if category == "Dotill":
-        h = int(rng.integers(600, 901)); w = int(rng.integers(600, 901))
-        hfreq = int(rng.integers(8, 15)); wfreq = int(rng.integers(8, 15))
-        dot = _rgb(rng, 215, 256)
-        line = tuple(max(0, int(v * .25)) for v in dot)
-        args = {"dimension": [h, w], "hlinefreq": hfreq, "wlinefreq": wfreq, "dotcolor": dot,
-                "dotradius": int(rng.integers(3, 7)), "horizontalcolor": line, "verticalcolor": line,
-                "horizontalthickness": int(rng.integers(3, 6)), "verticalthickness": int(rng.integers(3, 6))}
-        sc.dotill(**args)
-        image = Image.open(work / "BGRoutput.png").convert("RGB")
-        draw = ImageDraw.Draw(image)
-        intersections = [(col, row) for col in range(1, hfreq) for row in range(1, wfreq)]
-        rng.shuffle(intersections)
-        zones = []
-        for number, (col, row) in enumerate(intersections[:9], 1):
-            x = int(col * w / hfreq); y = int(row * h / wfreq)
-            zones.append({"number": number, "x": x, "y": y})
-            draw.text((x + 8, y - 13), str(number), fill="white", stroke_width=1, stroke_fill="black")
-        args["zone_positions"] = zones
-        return image, args, "PNG"
-
     if category == "Grids2":
         line_width = int(rng.integers(3, 8)); line_color = _rgb(rng, 90, 171); fill = int(rng.integers(220, 256))
         sc.grids2(dimensions=(340, 640), line_width=line_width,
@@ -513,7 +492,7 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int,
     if "options" in ui["input_config"]:
         answer_space["option_order"] = [option["id"] for option in ui["input_config"]["options"]]
     answer_space.update({key: args[key] for key in ("panel_positions", "illusion_panels", "control_panels",
-                                                   "zone_positions", "fixation_xy", "expected_option",
+                                                   "fixation_xy", "expected_option",
                                                    "apparent_tilt_pattern", "predicted_brighter_side",
                                                    "illusion_predicted_side", "actual_object",
                                                    "correct_option", "panel_order")

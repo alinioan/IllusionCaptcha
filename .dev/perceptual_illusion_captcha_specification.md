@@ -120,12 +120,9 @@ Each category below specifies the **Media Format**, **User Prompt**, **Input Typ
 
 ---
 
-### 5. `Dotill`
+### 5. Retired category
 
-* **Media:** One Sorceress dot-grid PNG with nine numbered intersections. The numbers sit beside visible dots.
-* **Prompt:** *"Look across the grid naturally. Select any numbered dots that seem to fade or vanish."*
-* **Input type:** `interactive_canvas_points`. Submit distinct selected IDs as ascending strings in `empty_clicks`.
-* **PASS:** Select at least two valid numbered dots. **FAIL:** Select "I don't see any change" or submit an empty list.
+`Dotill` was retired.
 
 ---
 
@@ -233,7 +230,6 @@ The recognized extensions are `.png`, `.jpg`, and `.jpeg`. The generator ignores
 | CafeWall | `sorceress.cafeWall` renders a seeded tint with gray mortar at level 128. The wrapper stretches horizontally, trims the row interiors to varied heights, mirrors, and tints the two lines bordering the selected row. A seeded draw selects the white-mortar twin at a 25% rate. | `highlighted_row`, `highlighted_lines`, `highlight_rgb`, `mortar_centres`, `mirror_x`, `twin`, `correct_option` |
 | Chromatic | `sorceress.chromatic` produces the fixed CMCCAT2000 and grayscale frames. The wrapper adds four three-color palettes and preserves their exact RGBs through GIF encoding. | `swatch_roles`, `option_order` |
 | DakinPexc | `sorceress.dakinPex` renders the four panels. The wrapper checks target pixels, can introduce a single control, and shuffles their positions. | `panel_positions`, `illusion_panels`, `control_panels` |
-| Dotill | `sorceress.dotill` renders the grid. The wrapper numbers nine existing dots without covering them. | `zone_positions` |
 | Enigma | `sorceress.enigma` renders all three panels. The wrapper suppresses circle or line drawing for the controls and applies a common fixation marker. | `panel_order`, `correct_option` |
 | Footsteps | `sorceress.footsteps` renders the striped loop on an offscreen Pygame surface. The wrapper matches its bar trajectory on two plain backgrounds, wraps the bars at the image edge, and combines synchronized panels into one GIF. | `panel_order`, `correct_option` |
 | Grids2 | `sorceress.grids2` renders a 640×340 PNG. The wrapper adds a fixation cross. | `fixation_xy` |
@@ -266,7 +262,6 @@ Measure human success and false rejects for each category before production. Cal
 | Blackhole | Shift the dot lattice phase using a common crop. | Keep the lattice identical across all three panels. |
 | Chromatic | Expand the source set across lighting and color palettes. | Keep the adaptation settings fixed and verify rendered swatches against the manifest. |
 | DakinPexc | Vary the surrounding checker contrast within each panel. | Equal targets retain identical RGB values except in a designated control. |
-| Dotill | Vary dot-to-grid contrast within a visible range. | Numbered targets remain on actual rendered intersections. |
 | Enigma | Rotate the complete pattern and both controls together. | Related spoke and ring layers stay aligned across panels. |
 | Footsteps | Vary stripe phase and the gray levels of the two plain backgrounds. | All three loops retain the same bar trajectories, colors, and timing. |
 | Grids2 | Test modest changes in grid-to-circle contrast. | Preserve the circles and the visible fixation cross. |

@@ -19,7 +19,7 @@ else:
 
 
 CATEGORIES = (
-    "Blackhole", "CafeWall", "Chromatic", "DakinPexc", "Dotill",
+    "Blackhole", "CafeWall", "Chromatic", "DakinPexc",
     "Enigma", "Footsteps", "Grids2", "Whiteill", "CCOB", "KineticCamouflage",
 )
 SOURCE_RENDERED = ("CCOB", "KineticCamouflage")
@@ -33,31 +33,6 @@ def derive_seed(secret: bytes, session_id: str, index: int, category: str) -> in
 
 def _save_png(image: Image.Image, path: Path) -> None:
     image.save(path, "PNG", optimize=False, compress_level=9)
-
-
-def _dotill(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
-    w,h=size; grid=int(rng.integers(5,8)); square=int(rng.integers(36,65)); lane=max(8,int(rng.uniform(.20,.35)*square))
-    dark=int(rng.integers(0,41)); light=int(rng.integers(215,256)); canvas=Image.new("RGB", size,(245,245,245)); draw=ImageDraw.Draw(canvas)
-    origin=((w-grid*square)//2,(h-grid*square)//2)
-    ox,oy=origin
-    for r in range(grid):
-        for c in range(grid): draw.rectangle((ox+c*square,oy+r*square,ox+(c+1)*square-1,oy+(r*square)+lane-1),fill=(dark,dark,dark))
-    # White lanes create intersections where no dot is drawn.
-    for c in range(grid):
-        for r in range(grid): draw.rectangle((ox+c*square+square-lane,oy+r*square,ox+c*square+square-1,oy+(r+1)*square-1),fill=(light,light,light))
-    interior=[(r,c) for r in range(1,grid-1) for c in range(1,grid-1)]
-    selected=rng.choice(len(interior), size=min(9,len(interior)), replace=False)
-    zones=[interior[int(i)] for i in selected]
-    decoy_zone=None
-    if rng.integers(0,2):
-        decoy_idx=int(rng.integers(0,len(zones))); decoy_zone=zones[decoy_idx]
-        r,c=decoy_zone; cx=ox+c*square; cy=oy+r*square; rad=int(.35*lane)
-        draw.ellipse((cx-rad,cy-rad,cx+rad,cy+rad),fill=(int(light-rng.integers(25,46)),)*3)
-    for i,(r,c) in enumerate(zones,1):
-        cx=ox+c*square-lane//2; cy=oy+r*square-lane//2
-        draw.ellipse((cx-10,cy-10,cx+10,cy+10),fill=(230,230,230),outline=(40,40,40))
-        draw.text((cx-3,cy-7),str(i),fill=(20,20,20))
-    return canvas,{"grid_size":grid,"square_size":square,"lane_width":lane,"empty_zones":zones,"decoy_zone":decoy_zone}
 
 
 def _grids2(rng: np.random.Generator, size: tuple[int, int]) -> tuple[Image.Image, dict]:
@@ -132,10 +107,7 @@ def generate_asset(category: str, secret: bytes, session_id: str, index: int, ou
     rng = np.random.default_rng(seed)
     asset_id = hashlib.sha256(f"{seed}|{session_id}|{index}".encode()).hexdigest()[:20]
 
-    if category == "Dotill":
-        image,params=_dotill(rng,(640,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
-        evaluation={"pass_rules":{"empty_click_count_gte":2},"fail_rules":{"option_in":["none"]}}
-    elif category == "Grids2":
+    if category == "Grids2":
         image,params=_grids2(rng,(340,640)); path=out_dir/f"{asset_id}.png"; _save_png(image,path)
         evaluation={"pass_rules":{"option_in":["some_disappear"],"slider_gte":10},"fail_rules":{"option_in":["all_stay_visible"],"slider_lte":0}}
     elif category == "Whiteill":

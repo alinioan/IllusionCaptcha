@@ -1,6 +1,6 @@
 """Client presentation and server rules for generated challenges."""
 
-from itertools import combinations, permutations
+from itertools import permutations
 
 import numpy as np
 
@@ -40,14 +40,6 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
         config["none_label"] = "None, they all look the same"
         config["submission_field"] = "selected_panels"
         shuffle_options = False
-    elif category == "Dotill":
-        prompt = "Look across the grid naturally. Select any numbered dots that seem to fade or vanish."
-        input_type = "interactive_canvas_points"
-        config["points"] = [{"id": str(zone["number"]), "x": zone["x"], "y": zone["y"]}
-                            for zone in args["zone_positions"]]
-        config["none_label"] = "I don't see any change"
-        config["submission_field"] = "empty_clicks"
-        config["selection_order"] = "ascending"
     elif category == "Enigma":
         prompt = "Rest your gaze near the centre of each panel for a few seconds. Select every panel where something seems to shimmer or turn."
         input_type = "multi_select"
@@ -122,12 +114,6 @@ def evaluation(category: str, args: dict) -> dict:
         failed = {"any": [{"option_in": ["none"]},
                           {"field_in": {"field": "selected_panels",
                                         "value": [[], *[[panel] for panel in sorted(control)]]}}]}
-    elif category == "Dotill":
-        points = sorted(str(zone["number"]) for zone in args["zone_positions"])
-        accepted = [list(selection) for size in range(2, len(points) + 1)
-                    for selection in combinations(points, size)]
-        passed = {"option_not_in": ["none"], "field_in": {"field": "empty_clicks", "value": accepted}}
-        failed = {"any": [{"option_in": ["none"]}, {"field_eq": {"field": "empty_clicks", "value": []}}]}
     elif category == "Enigma":
         correct = {"field": "selections", "value": [[args["correct_option"]]]}
         passed = {"field_in": correct, "option_not_in": ["none"], "none_selected": False}
