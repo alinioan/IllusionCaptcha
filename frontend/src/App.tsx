@@ -1,8 +1,8 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ChallengeWorkspace} from './components/challenge/ChallengeWorkspace';
-import {HomeLogo} from './components/common/HomeLogo';
-import {PresentationDeck} from './components/presentation/PresentationDeck';
-import {ChallengeDefinition, ChallengeResponsePayload} from './types/challenge.types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChallengeWorkspace } from './components/challenge/ChallengeWorkspace';
+import { HomeLogo } from './components/common/HomeLogo';
+import { PresentationDeck } from './components/presentation/PresentationDeck';
+import { ChallengeDefinition, ChallengeResponsePayload } from './types/challenge.types';
 import {
     mapBackendChallengeToDefinition,
     SessionResponse,
@@ -11,7 +11,7 @@ import {
 } from './services/captchaApi';
 import verifiedImg from './images/human.png';
 import unverifiedImg from './images/robot.png';
-import {formatNumber, getChallengeName, getCopy, Language} from './i18n';
+import { formatNumber, getChallengeName, getCopy, Language } from './i18n';
 
 type AppView = 'landing' | 'presentation' | 'test';
 type TestMode = 'human' | 'ai';
@@ -21,10 +21,10 @@ const SESSION_TOTAL_TESTS = 5;
 const STAR_COLORS = ['#8351d8', '#ed65b9', '#69a5dc', '#f0b94c', '#9ec8ba'];
 
 /**
- * Configurează aici răspunsurile predefinite ale AI-ului pentru fiecare întrebare.
+ * Configurează aici răspunsurile AI pentru fiecare întrebare.
  * Poți potrivi după `challenge.id`, `challenge.category` sau `challenge.inputType`.
  */
-function getPredefinedAiAnswer(challenge: ChallengeDefinition): any {
+function getAiAnswer(challenge: ChallengeDefinition): any {
     const predefinedById: Record<string, any> = {
         // Exemplu: 'kinetic-camouflage-1': 'Niciun obiect ascuns',
     };
@@ -42,34 +42,48 @@ function getPredefinedAiAnswer(challenge: ChallengeDefinition): any {
     if (challenge.inputType === 'radio_plus_slider') {
         const firstOption = challenge.options?.[0]?.value ?? '';
         const defaultSlider = challenge.sliderConfig?.defaultValue ?? 0;
-        return {option: firstOption, slider: defaultSlider};
+        return { option: firstOption, slider: defaultSlider };
     }
 
     return challenge.options?.[0]?.value ?? null;
 }
 
-function Starfield({celebration = false}: { celebration?: boolean }) {
-    const stars = useMemo(() => Array.from({length: celebration ? 54 : 32}, (_, index) => ({
-        id: index,
-        x: (index * 37 + 11) % 97,
-        y: (index * 61 + 7) % 94,
-        size: 10 + (index * 7) % (celebration ? 22 : 13),
-        delay: -((index * 0.41) % 7),
-        duration: 5 + (index % 6),
-        color: STAR_COLORS[index % STAR_COLORS.length],
-        glyph: index % 3 === 0 ? '✦' : '✧',
-    })), [celebration]);
+function Starfield({ celebration = false }: { celebration?: boolean }) {
+    const stars = useMemo(
+        () =>
+            Array.from({ length: celebration ? 54 : 32 }, (_, index) => ({
+                id: index,
+                x: (index * 37 + 11) % 97,
+                y: (index * 61 + 7) % 94,
+                size: 10 + ((index * 7) % (celebration ? 22 : 13)),
+                delay: -((index * 0.41) % 7),
+                duration: 5 + (index % 6),
+                color: STAR_COLORS[index % STAR_COLORS.length],
+                glyph: index % 3 === 0 ? '✦' : '✧',
+            })),
+        [celebration]
+    );
 
     return (
         <div className={`starfield ${celebration ? 'celebration-stars' : ''}`} aria-hidden="true">
             {stars.map((star) => (
-                <span key={star.id} style={{
-                    left: `${star.x}%`, top: `${star.y}%`, fontSize: star.size,
-                    color: star.color, animationDelay: `${star.delay}s`,
-                    animationDuration: `${star.duration}s`,
-                    '--star-drift-x': `${(star.id % 2 ? 1 : -1) * (12 + star.id % 24)}px`,
-                    '--star-drift-y': `${-10 - star.id % 28}px`,
-                } as React.CSSProperties}>{star.glyph}</span>
+                <span
+                    key={star.id}
+                    style={
+                        {
+                            left: `${star.x}%`,
+                            top: `${star.y}%`,
+                            fontSize: star.size,
+                            color: star.color,
+                            animationDelay: `${star.delay}s`,
+                            animationDuration: `${star.duration}s`,
+                            '--star-drift-x': `${(star.id % 2 ? 1 : -1) * (12 + (star.id % 24))}px`,
+                            '--star-drift-y': `${-10 - (star.id % 28)}px`,
+                        } as React.CSSProperties
+                    }
+                >
+                    {star.glyph}
+                </span>
             ))}
         </div>
     );
@@ -109,7 +123,7 @@ export function App() {
         setIsStartingSession(false);
         setIsSubmitting(false);
         setApiError(null);
-        window.scrollTo({top: 0, behavior: 'instant'});
+        window.scrollTo({ top: 0, behavior: 'instant' });
     };
 
     const initSession = useCallback(async () => {
@@ -134,57 +148,72 @@ export function App() {
         }
     }, []);
 
-    const startTestWithMode = useCallback((mode: TestMode) => {
-        setTestMode(mode);
-        setView('test');
-        void initSession();
-    }, [initSession]);
+    const startTestWithMode = useCallback(
+        (mode: TestMode) => {
+            setTestMode(mode);
+            setView('test');
+            void initSession();
+        },
+        [initSession]
+    );
 
     const currentChallenge: ChallengeDefinition | null = useMemo(() => {
         if (!session?.challenge || session.status !== 'in_progress') {
             return null;
         }
-        return mapBackendChallengeToDefinition(session.challenge, {
-            current: session.current_test,
-            total: session.total_tests,
-        }, language);
+        return mapBackendChallengeToDefinition(
+            session.challenge,
+            {
+                current: session.current_test,
+                total: session.total_tests,
+            },
+            language
+        );
     }, [language, session]);
 
-    const handleSubmission = useCallback(async (payload: ChallengeResponsePayload) => {
-        if (!session?.session_id || isSubmitting) return;
+    const handleSubmission = useCallback(
+        async (payload: ChallengeResponsePayload) => {
+            if (!session?.session_id || isSubmitting) return;
 
-        const navigation = homeNavigation.current;
-        setIsSubmitting(true);
-        setApiError(null);
+            const navigation = homeNavigation.current;
+            setIsSubmitting(true);
+            setApiError(null);
 
-        try {
-            const updatedSession = await submitSessionAnswer(
-                session.session_id, session.current_test, payload
-            );
-            if (navigation === homeNavigation.current) setSession(updatedSession);
-        } catch {
-            if (navigation !== homeNavigation.current) return;
-            setApiError('submitFailed');
-        } finally {
-            if (navigation === homeNavigation.current) setIsSubmitting(false);
-        }
-    }, [isSubmitting, session?.current_test, session?.session_id]);
+            const extraDelayMs = testMode === 'ai' ? 2000 : 0;
 
-    // Animația și selecția răspunsului predefinit pentru modul AI
+            try {
+                const [updatedSession] = await Promise.all([
+                    submitSessionAnswer(session.session_id, session.current_test, payload),
+                    extraDelayMs > 0
+                        ? new Promise((resolve) => window.setTimeout(resolve, extraDelayMs))
+                        : Promise.resolve(),
+                ]);
+                if (navigation === homeNavigation.current) setSession(updatedSession);
+            } catch {
+                if (navigation !== homeNavigation.current) return;
+                setApiError('submitFailed');
+            } finally {
+                if (navigation === homeNavigation.current) setIsSubmitting(false);
+            }
+        },
+        [isSubmitting, session?.current_test, session?.session_id, testMode]
+    );
+
     useEffect(() => {
         if (view !== 'test' || testMode !== 'ai' || !currentChallenge || isSubmitting) {
             setAiPhase('idle');
             return;
         }
 
-        const aiAnswer = getPredefinedAiAnswer(currentChallenge);
+        const aiAnswer = getAiAnswer(currentChallenge);
         setAiPhase('scanning');
 
         const selectTimer = window.setTimeout(() => {
             setAiPhase('selected');
             const option = typeof aiAnswer === 'string' ? aiAnswer : aiAnswer?.option;
-            const radio = Array.from(document.querySelectorAll<HTMLInputElement>('.answer-ui input[type="radio"]'))
-                .find((input) => input.value === option);
+            const radio = Array.from(
+                document.querySelectorAll<HTMLInputElement>('.answer-ui input[type="radio"]')
+            ).find((input) => input.value === option);
             radio?.click();
         }, 1200);
 
@@ -193,7 +222,7 @@ export function App() {
                 challengeId: currentChallenge.id,
                 category: currentChallenge.category,
                 answer: aiAnswer,
-                telemetry: {source: 'ai-predefined-demo'} as any,
+                telemetry: { source: 'ai-demo' } as any,
             });
         }, 4300);
 
@@ -206,9 +235,10 @@ export function App() {
     const isVerified = session?.status === 'VERIFIED_HUMAN';
     const progressCurrent = session?.current_test ?? 0;
     const progressTotal = session?.total_tests ?? SESSION_TOTAL_TESTS;
-    const progressLabel = progressTotal > SESSION_TOTAL_TESTS
-        ? String(progressCurrent)
-        : `${progressCurrent} / ${progressTotal}`;
+    const progressLabel =
+        progressTotal > SESSION_TOTAL_TESTS
+            ? String(progressCurrent)
+            : `${progressCurrent} / ${progressTotal}`;
     const headerCategoryLabel = currentChallenge
         ? getChallengeName(currentChallenge.category, language)
         : session?.status === 'VERIFIED_HUMAN'
@@ -216,11 +246,13 @@ export function App() {
             : session?.status === 'VERIFICATION_FAILED'
                 ? copy.unverified
                 : copy.session;
-    const aiAnswer = testMode === 'ai' && currentChallenge ? getPredefinedAiAnswer(currentChallenge) : null;
+
+    const aiAnswer = testMode === 'ai' && currentChallenge ? getAiAnswer(currentChallenge) : null;
     const aiOption = typeof aiAnswer === 'string' ? aiAnswer : aiAnswer?.option;
-    const aiChosenPreview = typeof aiAnswer === 'number'
-        ? formatNumber(aiAnswer, language)
-        : currentChallenge?.options?.find((option) => option.value === aiOption)?.label;
+    const aiChosenPreview =
+        typeof aiAnswer === 'number'
+            ? formatNumber(aiAnswer, language)
+            : currentChallenge?.options?.find((option) => option.value === aiOption)?.label;
 
     const hideLogo = view === 'presentation';
     const hideLanguageSwitch =
@@ -230,11 +262,11 @@ export function App() {
 
     return (
         <div className="app-shell">
-            <Starfield/>
+            <Starfield />
             <div className="app-header">
                 {!hideLogo && (
                     <header className="brand-lockup">
-                        <HomeLogo language={language} onClick={goHome}/>
+                        <HomeLogo language={language} onClick={goHome} />
                         <p className="hand-note">{copy.tagline}</p>
                     </header>
                 )}
@@ -242,8 +274,7 @@ export function App() {
                 <div className={`header-actions ${hideLogo ? 'ml-auto' : ''}`}>
                     <div className="flex flex-wrap items-center gap-3">
                         {!hideLanguageSwitch && (
-                            <div className="language-switch"
-                                 aria-label={copy.selectLanguage}>
+                            <div className="language-switch" aria-label={copy.selectLanguage}>
                                 {(['ro', 'en'] as const).map((option) => (
                                     <button
                                         key={option}
@@ -260,32 +291,18 @@ export function App() {
 
                         {view === 'test' && (
                             <>
-                                <div className="progress-pill"
-                                     aria-label={`${copy.progress}: ${progressLabel}`}>
+                                <div className="progress-pill" aria-label={`${copy.progress}: ${progressLabel}`}>
                                     <span>{progressLabel}</span>
                                 </div>
                                 <div className="session-pill">
-                                    <span>{copy.session}: </span><strong>{headerCategoryLabel}</strong>
+                                    <span>{copy.session}: </span>
+                                    <strong>{headerCategoryLabel}</strong>
                                 </div>
-                                {testMode === 'ai' && (
-                                    <div className="session-pill animate-pulse">
-                                        <span>{copy.ai}: </span>
-                                        <strong>
-                                            {aiPhase === 'scanning'
-                                                ? copy.aiScanning
-                                                : aiPhase === 'selected'
-                                                    ? copy.aiSelected
-                                                    : copy.aiActive}
-                                        </strong>
-                                    </div>
-                                )}
                                 <button
                                     type="button"
                                     onClick={() => void initSession()}
                                     disabled={isStartingSession || isSubmitting}
-                                    className={`new-session-button ${
-                                        pressedNewSession ? 'scale-95' : ''
-                                    }`}
+                                    className={`new-session-button ${pressedNewSession ? 'scale-95' : ''}`}
                                 >
                                     {isStartingSession ? copy.loading : copy.newSession}
                                 </button>
@@ -296,10 +313,11 @@ export function App() {
             </div>
 
             {apiError && view === 'test' && (
-                <div
-                    className="mx-auto mb-6 max-w-[1280px] border border-[#B85A50] bg-[#FCFBF9] p-4 text-sm text-[#7A2E28]">
+                <div className="mx-auto mb-6 max-w-[1280px] border border-[#B85A50] bg-[#FCFBF9] p-4 text-sm text-[#7A2E28]">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="min-w-0 break-words font-bold">{copy.backendError}: {copy[apiError]}</span>
+                        <span className="min-w-0 break-words font-bold">
+                            {copy.backendError}: {copy[apiError]}
+                        </span>
                         <button
                             type="button"
                             onClick={() => void initSession()}
@@ -312,11 +330,8 @@ export function App() {
             )}
 
             {view === 'landing' ? (
-                <div
-                    className="mx-auto flex w-full max-w-[920px] flex-1 flex-col items-center justify-center px-2 py-8 text-center sm:px-4">
-                    <h2 className="question-title text-4xl sm:text-5xl">
-                        {copy.chooseHowToContinue}
-                    </h2>
+                <div className="mx-auto flex w-full max-w-[920px] flex-1 flex-col items-center justify-center px-2 py-8 text-center sm:px-4">
+                    <h2 className="question-title text-4xl sm:text-5xl">{copy.chooseHowToContinue}</h2>
 
                     <div className="mt-10 flex flex-wrap items-center justify-center gap-5">
                         <button
@@ -347,8 +362,7 @@ export function App() {
                     onBackToStart={goHome}
                 />
             ) : isStartingSession && !session ? (
-                <div
-                    className="mx-auto w-full max-w-[1280px] border border-[#E0DDD5] bg-[#FCFBF9] p-5 text-center text-sm text-[#64615B] sm:p-10">
+                <div className="mx-auto w-full max-w-[1280px] border border-[#E0DDD5] bg-[#FCFBF9] p-5 text-center text-sm text-[#64615B] sm:p-10">
                     {copy.initializing}
                 </div>
             ) : currentChallenge && session?.status === 'in_progress' ? (
@@ -359,7 +373,7 @@ export function App() {
                                 {aiPhase === 'scanning'
                                     ? `✦ ${copy.aiScanningStimulus}`
                                     : aiPhase === 'selected' && aiChosenPreview
-                                        ? `✦ ${copy.aiPredefinedAnswer}: ${aiChosenPreview}`
+                                        ? `✦ ${language === 'ro' ? 'Răspunsul IA' : 'AI answer'}: ${aiChosenPreview}`
                                         : `✦ ${copy.aiDemo}`}
                             </span>
                         </div>
@@ -375,7 +389,7 @@ export function App() {
                 </main>
             ) : session ? (
                 <div className="completion-wrap">
-                    <Starfield celebration/>
+                    <Starfield celebration />
                     <div className="completion-card">
                         {finalImageUrl && !imgError ? (
                             <img
@@ -385,30 +399,59 @@ export function App() {
                                 className="completion-illustration"
                             />
                         ) : isVerified ? (
-                            <div
-                                className="completion-illustration flex items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
+                            <div className="completion-illustration flex items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
                                 <svg width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
-                                    <circle cx="42" cy="27" r="14" fill="#18181B" fillOpacity="0.08" stroke="#18181B"
-                                            strokeWidth="3"/>
-                                    <path d="M18 68c0-13.255 10.745-24 24-24s24 10.745 24 24" stroke="#18181B"
-                                          strokeWidth="3" strokeLinecap="round"/>
-                                    <circle cx="62" cy="60" r="13" fill="#18181B"/>
-                                    <path d="M56.5 60.5l3.5 3.5 7-7" stroke="#ffffff" strokeWidth="3"
-                                          strokeLinecap="round" strokeLinejoin="round"/>
+                                    <circle
+                                        cx="42"
+                                        cy="27"
+                                        r="14"
+                                        fill="#18181B"
+                                        fillOpacity="0.08"
+                                        stroke="#18181B"
+                                        strokeWidth="3"
+                                    />
+                                    <path
+                                        d="M18 68c0-13.255 10.745-24 24-24s24 10.745 24 24"
+                                        stroke="#18181B"
+                                        strokeWidth="3"
+                                        strokeLinecap="round"
+                                    />
+                                    <circle cx="62" cy="60" r="13" fill="#18181B" />
+                                    <path
+                                        d="M56.5 60.5l3.5 3.5 7-7"
+                                        stroke="#ffffff"
+                                        strokeWidth="3"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
                                 </svg>
                             </div>
                         ) : (
-                            <div
-                                className="completion-illustration flex items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
+                            <div className="completion-illustration flex items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
                                 <svg width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
-                                    <line x1="42" y1="10" x2="42" y2="22" stroke="#475569" strokeWidth="3"
-                                          strokeLinecap="round"/>
-                                    <circle cx="42" cy="9" r="3.5" fill="#18181B"/>
-                                    <rect x="20" y="22" width="44" height="38" rx="10" fill="#ffffff" stroke="#475569"
-                                          strokeWidth="3"/>
-                                    <circle cx="33" cy="39" r="4" fill="#475569"/>
-                                    <circle cx="51" cy="39" r="4" fill="#475569"/>
-                                    <path d="M32 50h20" stroke="#475569" strokeWidth="3" strokeLinecap="round"/>
+                                    <line
+                                        x1="42"
+                                        y1="10"
+                                        x2="42"
+                                        y2="22"
+                                        stroke="#475569"
+                                        strokeWidth="3"
+                                        strokeLinecap="round"
+                                    />
+                                    <circle cx="42" cy="9" r="3.5" fill="#18181B" />
+                                    <rect
+                                        x="20"
+                                        y="22"
+                                        width="44"
+                                        height="38"
+                                        rx="10"
+                                        fill="#ffffff"
+                                        stroke="#475569"
+                                        strokeWidth="3"
+                                    />
+                                    <circle cx="33" cy="39" r="4" fill="#475569" />
+                                    <circle cx="51" cy="39" r="4" fill="#475569" />
+                                    <path d="M32 50h20" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
                                 </svg>
                             </div>
                         )}
