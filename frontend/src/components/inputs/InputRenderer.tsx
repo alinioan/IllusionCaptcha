@@ -315,9 +315,9 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 <button
                     type="button"
                     onClick={selectNone}
-                    className={`w-full border px-4 py-3 text-sm font-medium transition-colors ${
+                    className={`none-choice-button w-full border px-4 py-3 text-sm font-medium transition-colors ${
                         noneSelected
-                            ? 'border-[#18181B] bg-[#18181B] text-white'
+                            ? 'is-selected border-[#18181B] bg-[#18181B] text-white'
                             : 'border-[#C9C5BC] bg-[#FCFBF9] text-[#55524D] hover:border-[#18181B]'
                     }`}
                 >
@@ -364,9 +364,9 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 <button
                     type="button"
                     onClick={() => onChange({ points: [], none: true })}
-                    className={`w-full border px-4 py-3 text-sm font-medium transition-colors ${
+                    className={`none-choice-button w-full border px-4 py-3 text-sm font-medium transition-colors ${
                         noneSeen
-                            ? 'border-[#18181B] bg-[#18181B] text-white'
+                            ? 'is-selected border-[#18181B] bg-[#18181B] text-white'
                             : 'border-[#C9C5BC] bg-[#FCFBF9] text-[#55524D] hover:border-[#18181B]'
                     }`}
                 >

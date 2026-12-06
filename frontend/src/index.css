@@ -213,6 +213,13 @@
         box-shadow: 3px 4px 0 #a985e2;
     }
     .answer-ui .speed-button.is-selected:hover { background: #cdb5f3 !important; }
+    .answer-ui .none-choice-button.is-selected {
+        border-color: #161615 !important;
+        background: #d9c8f7 !important;
+        color: #161615 !important;
+        box-shadow: 4px 5px 0 #a985e2;
+    }
+    .answer-ui .none-choice-button.is-selected:hover { background: #cdb5f3 !important; }
     .selected-intersections-card {
         position: relative;
         border: 1.5px solid #161615;
