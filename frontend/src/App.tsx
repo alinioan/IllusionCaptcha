@@ -91,7 +91,6 @@ function Starfield({ celebration = false }: { celebration?: boolean }) {
 
 export function App() {
     const [view, setView] = useState<AppView>('landing');
-    const [presentationSlide, setPresentationSlide] = useState(0);
     const [testMode, setTestMode] = useState<TestMode>('human');
     const [aiPhase, setAiPhase] = useState<'idle' | 'scanning' | 'selected'>('idle');
 
@@ -255,8 +254,6 @@ export function App() {
             : currentChallenge?.options?.find((option) => option.value === aiOption)?.label;
 
     const hideLogo = view === 'presentation';
-    const hideLanguageSwitch =
-        view === 'presentation' && (presentationSlide === 0 || presentationSlide === 1);
 
     const finalImageUrl = isVerified ? verifiedImg : unverifiedImg;
 
@@ -273,21 +270,19 @@ export function App() {
 
                 <div className={`header-actions ${hideLogo ? 'ml-auto' : ''}`}>
                     <div className="flex flex-wrap items-center gap-3">
-                        {!hideLanguageSwitch && (
-                            <div className="language-switch" aria-label={copy.selectLanguage}>
-                                {(['ro', 'en'] as const).map((option) => (
-                                    <button
-                                        key={option}
-                                        type="button"
-                                        onClick={() => setLanguage(option)}
-                                        aria-pressed={language === option}
-                                        className={language === option ? 'is-active' : ''}
-                                    >
-                                        {option}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                        <div className="language-switch" aria-label={copy.selectLanguage}>
+                            {(['ro', 'en'] as const).map((option) => (
+                                <button
+                                    key={option}
+                                    type="button"
+                                    onClick={() => setLanguage(option)}
+                                    aria-pressed={language === option}
+                                    className={language === option ? 'is-active' : ''}
+                                >
+                                    {option}
+                                </button>
+                            ))}
+                        </div>
 
                         {view === 'test' && (
                             <>
@@ -336,10 +331,7 @@ export function App() {
                     <div className="mt-10 flex flex-wrap items-center justify-center gap-5">
                         <button
                             type="button"
-                            onClick={() => {
-                                setPresentationSlide(0);
-                                setView('presentation');
-                            }}
+                            onClick={() => setView('presentation')}
                             className="new-session-button px-7 py-4 text-base sm:text-lg"
                         >
                             {copy.openPresentation}
@@ -356,7 +348,6 @@ export function App() {
             ) : view === 'presentation' ? (
                 <PresentationDeck
                     language={language}
-                    onSlideChange={setPresentationSlide}
                     onStartHumanTest={() => startTestWithMode('human')}
                     onStartAiDemo={() => startTestWithMode('ai')}
                     onBackToStart={goHome}

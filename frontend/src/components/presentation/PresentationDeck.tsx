@@ -1,211 +1,317 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { getCopy, Language } from '../../i18n';
-import { HomeLogo } from '../common/HomeLogo';
+import { useCallback, useEffect, useState } from 'react';
+import fastApiLogo from '../../assets/presentation/fastapi.png';
+import reactLogo from '../../assets/presentation/react.png';
+import sorceressLogo from '../../assets/presentation/sorceress.png';
+import generatedCafeWall from '../../assets/presentation/generated-cafe-wall.png';
+import generatedWhite from '../../assets/presentation/generated-white.png';
+import blackhole from '../../assets/blackhole.png';
+import cafeWall from '../../assets/cafeWall.png';
+import dakinBex from '../../assets/dakinPex.png';
+import enigma from '../../assets/enigma.png';
+import { formatNumber, getCopy, Language } from '../../i18n';
+import './PresentationDeck.css';
 
 interface PresentationDeckProps {
     language: Language;
-    onSlideChange?: (slideIndex: number) => void;
     onStartHumanTest: () => void;
     onStartAiDemo: () => void;
     onBackToStart: () => void;
 }
 
-const TOTAL_SLIDES = 3;
+const teamMembers = ['Alexandru Alin', 'Alexandru Maria', 'Alexandru Marius'];
 
-const TEAM_MEMBERS = [
-    'Alin-Ioan Alexandru',
-    'Maria-Mihaela Alexandru',
-    'Marius-Cristian Alexandru',
-];
+const copyByLanguage = {
+    ro: {
+        titles: [
+            'Illusion CAPTCHA',
+            'Descriere',
+            'Exemple de iluzii optice',
+            'Cum funcționează',
+            'Comparație cu un model de limbaj și viziune',
+            'Concluzie',
+        ],
+        subtitle: 'Un CAPTCHA bazat pe iluziile percepției umane.',
+        idea: 'Ideea',
+        ideaText: 'Creierul interpretează luminozitatea, forma și mișcarea în funcție de context. Un model de IA poate interpreta aceleași imagini diferit.',
+        solution: 'Soluția',
+        solutionText: 'Generăm variante pentru mai multe tipuri de iluzii. Ipoteza este că diversitatea lor îngreunează antrenarea unui model care să rezolve probe noi.',
+        generatedExamples: 'Exemple generate',
+        generatedCafeAlt: 'Model de plăci decalate, cu două linii albastre evidențiate',
+        generatedWhiteAlt: 'Două bare gri marcate A și B, pe dungi deschise și închise',
+        cafeAlt: 'Rânduri decalate de plăci albe și negre',
+        cafePrompt: 'Urmărește liniile dintre rânduri. Par paralele?',
+        dakinAlt: 'Două modele cu zone gri pe fundaluri diferite',
+        dakinPrompt: 'Compară zonele gri. Par la fel de luminoase?',
+        enigmaAlt: 'Cercuri colorate suprapuse peste raze contrastante',
+        enigmaPrompt: 'Privește centrul. Cercurile par să se miște?',
+        pipeline: [
+            { title: 'Sorceress + randomizare', description: 'Variază parametrii vizuali pentru fiecare tip de iluzie.' },
+            { title: 'Iluzii optice', description: 'Salvează variantele generate ca imagini PNG și animații GIF.' },
+            { title: 'Server FastAPI', description: 'Alege probele și evaluează răspunsurile.' },
+            { title: 'Frontend React', description: 'Afișează probele și trimite răspunsurile.' },
+        ],
+        passed: 'probe trecute',
+        of: 'din',
+        benchmark: 'Rezultate pe categorii selectate',
+        source: 'Sursă: captcha_bench/captcha_results.csv · 10 categorii',
+        finding: 'Gemma 3 4B a trecut aproximativ un sfert dintre probe. Performanța a variat mult de la o iluzie la alta.',
+        nextSteps: 'Dezvoltare ulterioară',
+        nextStepsText: 'Putem extinde prototipul prin algoritmi de generare procedurală mai sofisticați și noi tipuri de iluzii optice.',
+        simulatedDemo: 'Urmărește simularea cu IA',
+        navigation: 'Navigare în prezentare',
+    },
+    en: {
+        titles: [
+            'Illusion CAPTCHA',
+            'Project overview',
+            'Optical illusion examples',
+            'How it works',
+            'Comparison with a vision-language model',
+            'Conclusion',
+        ],
+        subtitle: 'A CAPTCHA based on illusions in human perception.',
+        idea: 'The idea',
+        ideaText: 'The brain interprets brightness, shape, and motion in context. An AI model may interpret the same images differently.',
+        solution: 'The solution',
+        solutionText: 'We generate variations across several types of illusions. Our hypothesis is that this variety makes it harder to train a model that can solve new challenges.',
+        generatedExamples: 'Generated examples',
+        generatedCafeAlt: 'Staggered tile pattern with two highlighted blue lines',
+        generatedWhiteAlt: 'Two gray bars marked A and B against light and dark stripes',
+        cafeAlt: 'Staggered rows of black and white tiles',
+        cafePrompt: 'Follow the lines between the rows. Do they look parallel?',
+        dakinAlt: 'Two patterns with gray regions on different backgrounds',
+        dakinPrompt: 'Compare the gray regions. Do they look equally bright?',
+        enigmaAlt: 'Colored rings over contrasting spokes',
+        enigmaPrompt: 'Look at the center. Do the rings seem to move?',
+        pipeline: [
+            { title: 'Sorceress + randomization', description: 'Varies the visual parameters for each type of illusion.' },
+            { title: 'Optical illusions', description: 'Saves generated variants as PNG images and GIF animations.' },
+            { title: 'FastAPI server', description: 'Selects challenges and scores answers.' },
+            { title: 'React frontend', description: 'Displays challenges and submits answers.' },
+        ],
+        passed: 'challenges passed',
+        of: 'of',
+        benchmark: 'Results for selected categories',
+        source: 'Source: captcha_bench/captcha_results.csv · 10 categories',
+        finding: 'Gemma 3 4B passed about a quarter of the challenges. Performance varied widely across illusions.',
+        nextSteps: 'Future development',
+        nextStepsText: 'We can extend the prototype with more sophisticated procedural generation algorithms and new kinds of optical illusions.',
+        simulatedDemo: 'Watch the AI simulation',
+        navigation: 'Presentation navigation',
+    },
+};
 
-export const PresentationDeck: React.FC<PresentationDeckProps> = ({
-                                                                      language,
-                                                                      onSlideChange,
-                                                                      onStartHumanTest,
-                                                                      onStartAiDemo,
-                                                                      onBackToStart,
-                                                                  }) => {
+// Snapshot of the passed column in captcha_bench/captcha_results.csv.
+const benchmark = {
+    passed: 53,
+    total: 200,
+    categories: [
+        { name: 'Footsteps', passed: 20, total: 20 },
+        { name: 'Dakin–Bex', passed: 14, total: 20 },
+        { name: 'Café Wall', passed: 8, total: 20 },
+        { name: 'Enigma', passed: 0, total: 20 },
+    ],
+};
+
+const pipelineImages = [sorceressLogo, generatedWhite, fastApiLogo, reactLogo];
+
+export function PresentationDeck({
+    language,
+    onStartHumanTest,
+    onStartAiDemo,
+    onBackToStart,
+}: PresentationDeckProps) {
+    const [slide, setSlide] = useState(0);
     const copy = getCopy(language);
-    const [slideIndex, setSlideIndex] = useState(0);
+    const content = copyByLanguage[language];
+    const lastSlide = content.titles.length - 1;
 
-    const updateSlide = useCallback((nextIndex: number) => {
-        const clamped = Math.max(0, Math.min(TOTAL_SLIDES - 1, nextIndex));
-        setSlideIndex(clamped);
-        onSlideChange?.(clamped);
-    }, [onSlideChange]);
-
-    const goNext = useCallback(() => {
-        updateSlide(slideIndex + 1);
-    }, [slideIndex, updateSlide]);
-
-    const goPrev = useCallback(() => {
-        updateSlide(slideIndex - 1);
-    }, [slideIndex, updateSlide]);
+    const changeSlide = useCallback((offset: number) => {
+        setSlide((current) => Math.max(0, Math.min(lastSlide, current + offset)));
+    }, [lastSlide]);
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            const target = event.target as HTMLElement | null;
-            const isTyping =
-                target?.tagName === 'INPUT' ||
-                target?.tagName === 'TEXTAREA' ||
-                target?.isContentEditable;
-            if (isTyping) return;
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.target instanceof HTMLElement &&
+                (event.target.matches('input, textarea, select') || event.target.isContentEditable)) return;
 
-            if (event.key === 'ArrowRight') {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 event.preventDefault();
-                goNext();
-            } else if (event.key === 'ArrowLeft') {
-                event.preventDefault();
-                goPrev();
+                changeSlide(event.key === 'ArrowRight' ? 1 : -1);
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [goNext, goPrev]);
+    }, [changeSlide]);
+
+    useEffect(() => {
+        window.scrollTo({ top: 0 });
+    }, [slide]);
+
+    const examples = [
+        { name: 'Café Wall', image: cafeWall, alt: content.cafeAlt, prompt: content.cafePrompt },
+        { name: 'Dakin–Bex', image: dakinBex, alt: content.dakinAlt, prompt: content.dakinPrompt },
+        { name: 'Enigma', image: enigma, alt: content.enigmaAlt, prompt: content.enigmaPrompt },
+    ];
+
+    const heading = <h1 id="presentation-heading" className="deck-title">{content.titles[slide]}</h1>;
 
     return (
-        <div className="mx-auto flex w-full max-w-[1360px] flex-1 flex-col justify-between px-2 pb-8 pt-2 sm:px-6">
-            {/* Slide 0: Logo centrat în mijloc cu subtitlu dedesubt */}
-            {slideIndex === 0 && (
-                <div className="my-auto flex w-full flex-col items-center justify-center text-center">
-                    <div className="presentation-brand flex max-w-full flex-col items-center justify-center">
-                        <div className="brand-lockup">
-                            <HomeLogo language={language} onClick={onBackToStart} />
+        <main className="presentation-deck">
+            <section key={slide} className={`deck-slide deck-slide-${slide}`} aria-labelledby="presentation-heading">
+                {slide === 0 && (
+                    <div className="deck-split deck-cover">
+                        <div>
+                            {heading}
+                            <p className="deck-lead">{content.subtitle}</p>
+                            <ul className="deck-authors">
+                                {teamMembers.map((member) => <li key={member}>{member}</li>)}
+                            </ul>
                         </div>
-                        <p className="hand-note mt-2 text-center">
-                            {copy.tagline}
-                        </p>
+                        <img className="deck-cover-image" src={blackhole} alt="" />
                     </div>
-                </div>
-            )}
+                )}
 
-            {/* Slide 1: Introducere */}
-            {slideIndex === 1 && (
-                <div className="my-auto flex w-full flex-col items-center justify-center py-4 text-center">
-                    <h2 className="question-title text-4xl sm:text-5xl">
-                        {language === 'ro' ? 'Introducere în proiect' : 'Project Introduction'}
-                    </h2>
-
-                    <div className="mt-8 grid w-full max-w-[980px] grid-cols-1 gap-5 text-left">
-                        <div className="presentation-note">
-                            <span className="hand-note text-lg sm:text-xl">
-                                {language === 'ro' ? 'context / problemă' : 'context / problem'}
-                            </span>
-                            <p className="mt-2 text-lg leading-relaxed text-[#18181B] sm:text-xl">
-                                {language === 'ro'
-                                    ? '[Placeholder text introducere — contextul și problema abordată de aplicație]'
-                                    : '[Intro text placeholder — context and problem addressed by the app]'}
-                            </p>
+                {slide === 1 && (
+                    <>
+                        {heading}
+                        <div className="deck-split">
+                            <div className="deck-notes">
+                                <div>
+                                    <h2>{content.idea}</h2>
+                                    <p>{content.ideaText}</p>
+                                </div>
+                                <div>
+                                    <h2>{content.solution}</h2>
+                                    <p>{content.solutionText}</p>
+                                </div>
+                            </div>
+                            <figure className="deck-generated">
+                                <div className="deck-generated-images">
+                                    <img src={generatedCafeWall} alt={content.generatedCafeAlt} />
+                                    <img src={generatedWhite} alt={content.generatedWhiteAlt} />
+                                </div>
+                                <figcaption>{content.generatedExamples}</figcaption>
+                            </figure>
                         </div>
+                    </>
+                )}
 
-                        <div className="presentation-note">
-                            <span className="hand-note text-lg sm:text-xl">
-                                {language === 'ro' ? 'idee / iluzii vizuale' : 'idea / visual illusions'}
-                            </span>
-                            <p className="mt-2 text-lg leading-relaxed text-[#18181B] sm:text-xl">
-                                {language === 'ro'
-                                    ? '[Placeholder text introducere — cum funcționează iluziile vizuale și percepția umană]'
-                                    : '[Intro text placeholder — how visual illusions and human perception work]'}
-                            </p>
-                        </div>
-
-                        <div className="presentation-note">
-                            <span className="hand-note text-lg sm:text-xl">
-                                {language === 'ro' ? 'obiectiv' : 'objective'}
-                            </span>
-                            <p className="mt-2 text-lg leading-relaxed text-[#18181B] sm:text-xl">
-                                {language === 'ro'
-                                    ? '[Placeholder text introducere — scopul testului și comparația om vs. AI]'
-                                    : '[Intro text placeholder — goal of the test and human vs. AI comparison]'}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Slide 2: Alegere mod testare */}
-            {slideIndex === 2 && (
-                <div className="my-auto flex w-full flex-col items-center justify-center py-8 text-center">
-                    <h2 className="question-title text-4xl sm:text-5xl">
-                        {language === 'ro' ? 'Alege modul de testare' : 'Choose testing mode'}
-                    </h2>
-                    <p className="mt-4 max-w-[760px] text-lg leading-relaxed text-[#55524D] sm:text-xl">
-                        {language === 'ro'
-                            ? 'Testează percepția ca om sau urmărește o demonstrație cu răspunsuri predefinite ale IA.'
-                            : 'Take the perception test as a human or watch a walkthrough with predefined AI answers.'}
-                    </p>
-
-                    <div className="mt-10 flex flex-wrap items-center justify-center gap-5">
-                        <button
-                            type="button"
-                            onClick={onStartHumanTest}
-                            className="new-session-button px-7 py-4 text-base sm:text-lg"
-                        >
-                            {copy.startHumanTest}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onStartAiDemo}
-                            className="new-session-button px-7 py-4 text-base sm:text-lg"
-                        >
-                            {copy.startAiDemo}
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Bara de jos: înapoi + membri (pe orizontală, până la 3 cuvinte/persoană) în stânga; echipă + săgeți în dreapta */}
-            <div className="mt-12 flex w-full flex-wrap items-center justify-between gap-6">
-                <div className="flex flex-wrap items-center gap-6">
-                    <button
-                        type="button"
-                        onClick={onBackToStart}
-                        className="new-session-button"
-                    >
-                        {copy.back}
-                    </button>
-
-                    {slideIndex === 0 && (
-                        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-[#18181B]">
-                            {TEAM_MEMBERS.map((member, index) => (
-                                <span key={index} className="font-medium">
-                                    {member}
-                                </span>
+                {slide === 2 && (
+                    <>
+                        {heading}
+                        <div className="deck-gallery">
+                            {examples.map(({ name, image, alt, prompt }) => (
+                                <figure key={name}>
+                                    <img src={image} alt={alt} />
+                                    <figcaption>
+                                        <h2>{name}</h2>
+                                        <p>{prompt}</p>
+                                    </figcaption>
+                                </figure>
                             ))}
                         </div>
-                    )}
-                </div>
+                    </>
+                )}
 
-                <div className="flex flex-wrap items-center gap-5">
-                    {slideIndex === 0 && (
-                        <span className="whitespace-nowrap text-base font-extrabold text-[#18181B]">
-                            RulouCuScortisoara
-                        </span>
-                    )}
+                {slide === 3 && (
+                    <>
+                        {heading}
+                        <ol className="deck-pipeline">
+                            {content.pipeline.map(({ title, description }, index) => (
+                                <li key={title}>
+                                    {index > 0 && <span className="deck-pipeline-arrow" aria-hidden="true">→</span>}
+                                    <img src={pipelineImages[index]} alt="" />
+                                    <h2>{title}</h2>
+                                    <p>{description}</p>
+                                </li>
+                            ))}
+                        </ol>
+                    </>
+                )}
 
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={goPrev}
-                            disabled={slideIndex === 0}
-                            aria-label={copy.previousSlide}
-                            className="new-session-button disabled:opacity-40"
-                        >
-                            ←
-                        </button>
-                        <button
-                            type="button"
-                            onClick={goNext}
-                            disabled={slideIndex === TOTAL_SLIDES - 1}
-                            aria-label={copy.nextSlide}
-                            className="new-session-button disabled:opacity-40"
-                        >
-                            →
-                        </button>
+                {slide === 4 && (
+                    <>
+                        {heading}
+                        <div className="deck-split deck-benchmark">
+                            <div className="deck-score">
+                                <h2>Gemma 3 4B</h2>
+                                <p className="deck-score-value">
+                                    {formatNumber(100 * benchmark.passed / benchmark.total, language)}%
+                                </p>
+                                <p>{benchmark.passed} {content.of} {benchmark.total} {content.passed}</p>
+                            </div>
+                            <div className="deck-chart">
+                                <h2>{content.benchmark}</h2>
+                                <ul>
+                                    {benchmark.categories.map(({ name, passed, total }) => (
+                                        <li key={name}>
+                                            <div><span>{name}</span><strong>{passed} / {total}</strong></div>
+                                            <div className="deck-chart-track" aria-hidden="true">
+                                                <span style={{ width: `${100 * passed / total}%` }} />
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p className="deck-source">{content.source}</p>
+                            </div>
+                        </div>
+                    </>
+                )}
+
+                {slide === lastSlide && (
+                    <div className="deck-conclusion">
+                        {heading}
+                        <p className="deck-lead">{content.finding}</p>
+                        <div className="deck-notes">
+                            <div>
+                                <h2>{content.nextSteps}</h2>
+                                <p>{content.nextStepsText}</p>
+                            </div>
+                        </div>
+                        <div className="deck-actions">
+                            <button type="button" className="new-session-button" onClick={onStartHumanTest}>
+                                {copy.startHumanTest}
+                            </button>
+                            <button type="button" className="new-session-button" onClick={onStartAiDemo}>
+                                {content.simulatedDemo}
+                            </button>
+                        </div>
                     </div>
+                )}
+            </section>
+
+            <nav className="deck-navigation" aria-label={content.navigation}>
+                <button type="button" className="new-session-button" onClick={onBackToStart}>
+                    {copy.back}
+                </button>
+                <div className="deck-navigation-controls">
+                    <span className="deck-slide-count" aria-live="polite">
+                        {slide + 1} / {lastSlide + 1}
+                        <span className="sr-only"> {content.titles[slide]}</span>
+                    </span>
+                    <button
+                        type="button"
+                        className="new-session-button"
+                        onClick={() => changeSlide(-1)}
+                        disabled={slide === 0}
+                        aria-label={copy.previousSlide}
+                    >
+                        ←
+                    </button>
+                    <button
+                        type="button"
+                        className="new-session-button"
+                        onClick={() => changeSlide(1)}
+                        disabled={slide === lastSlide}
+                        aria-label={copy.nextSlide}
+                    >
+                        →
+                    </button>
                 </div>
-            </div>
-        </div>
+            </nav>
+        </main>
     );
-};
+}

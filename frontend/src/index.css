@@ -126,16 +126,6 @@
     .new-session-button { padding: 11px 21px; transition: transform .18s, box-shadow .18s; }
     .new-session-button:hover { transform: translateY(-2px) rotate(-.5deg); box-shadow: 4px 4px 0 #d8c6fa; }
 
-    .presentation-brand h1 { font-size: clamp(1.75rem, 3.4vw, 3rem); font-weight: 900; }
-    .presentation-brand .hand-note { font-size: clamp(1.25rem, 3vw, 2.75rem); }
-    .presentation-note {
-        min-width: 0;
-        padding: clamp(14px, 3vw, 28px);
-        border-radius: 16px;
-        background: #c8e1fa;
-        overflow-wrap: anywhere;
-    }
-
     .challenge-main {
         display: grid;
         flex: 1;
