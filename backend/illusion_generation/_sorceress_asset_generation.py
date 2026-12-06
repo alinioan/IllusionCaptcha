@@ -200,8 +200,8 @@ def _dakin_panel(rng: np.random.Generator, work: Path, panel_index: int,
     ):
         raise InvalidAsset("Dakin target pixels do not match the panel's gray values")
     draw = ImageDraw.Draw(image)
-    draw.text((10, 81), "Left", fill="black", stroke_width=1, stroke_fill="white")
-    draw.text((90, 81), "Right", fill="black", stroke_width=1, stroke_fill="white")
+    draw.text((10, 81), "A", fill="black", stroke_width=1, stroke_fill="white")
+    draw.text((90, 81), "B", fill="black", stroke_width=1, stroke_fill="white")
     if image.size != (480, 480):
         image = image.resize((480, 480), Image.Resampling.NEAREST)
     return image, {"dimension": dimension, "bg_color": bg_color,
@@ -284,7 +284,7 @@ def _render_category(
             panel_args.append({"panel": i + 1, **meta})
         order = list(range(4))
         rng.shuffle(order)
-        grid, positions = comparisons.panel_grid((480, 480), [f"Panel {index + 1}" for index in order])
+        grid, positions = comparisons.panel_grid((480, 480), [str(index + 1) for index in order])
         for destination, source_index in zip(positions, order):
             grid.paste(panels[source_index], destination)
         illusion = [i + 1 for i in range(4) if i not in control_positions]
@@ -348,11 +348,6 @@ def _render_category(
 def _validate_media(category: str, args: dict, path: Path) -> None:
     if category == "Footsteps" and args["canvas_width"] % args["speed"]:
         raise InvalidAsset("Footsteps canvas width must be a multiple of the speed")
-    if category == "CafeWall":
-        dark, mortar, light = args["dark_rgb"], args["mortar"], args["light_rgb"]
-        if not (max(dark) < min(light) and max(light) < mortar if args["twin"]
-                else max(dark) < mortar < min(light)):
-            raise InvalidAsset("CafeWall mortar luminance does not match the recorded variant")
     with Image.open(path) as image:
         expected_format = "GIF" if path.suffix == ".gif" else "PNG"
         if image.format != expected_format or image.getexif() or "comment" in image.info:
@@ -384,16 +379,24 @@ def _validate_media(category: str, args: dict, path: Path) -> None:
                 if not {tuple(color) for color in grid.reshape(-1, 3)} <= palette:
                     raise InvalidAsset("KineticCamouflage uses colors outside the shared palette")
         elif category == "CafeWall":
+            dark, light, mortar = args["dark"], args["light"], args["mortar"]
+            if not (dark < light < mortar if args["twin"] else dark < mortar < light):
+                raise InvalidAsset("CafeWall mortar luminance does not match the recorded variant")
+            if image.mode != "RGB":
+                raise InvalidAsset("CafeWall must be RGB")
             pixels = np.asarray(image)
+            margin = args["field_margin"]
+            field = pixels[:, margin:-margin]
+            if not (field == field[:, :, :1]).all():
+                raise InvalidAsset("CafeWall tiles and mortar must be grayscale")
             width = args["mortar_width"]
-            highlight = args["highlight_rgb"]
-            if args["twin"] and comparisons.relative_luminance(highlight) <= comparisons.relative_luminance(args["light_rgb"]):
-                raise InvalidAsset("CafeWall tinted twin mortar must be brighter than the light bricks")
-            for line, centre in enumerate(args["mortar_centres"][1:-1], 1):
+            for line, centre in enumerate(args["mortar_centres"]):
                 top = centre - width // 2
-                color = highlight if line in args["highlighted_lines"] else (args["mortar"],) * 3
-                if not (pixels[top:top + width] == color).all():
-                    raise InvalidAsset("CafeWall mortar must remain horizontal and match its recorded color")
+                if not (field[max(0, top):top + width] == mortar).all():
+                    raise InvalidAsset("CafeWall mortar must remain horizontal and match its recorded luminance")
+                marker = args["marker_rgb"] if line in args["highlighted_lines"] else (255,) * 3
+                if not (pixels[centre, [margin // 2, image.width - 1 - margin // 2]] == marker).all():
+                    raise InvalidAsset("CafeWall margin dots must align with the selected mortar lines")
         elif category == "Footsteps":
             if image.n_frames != args["canvas_width"] // args["speed"]:
                 raise InvalidAsset("Footsteps loops must contain one complete pass of the bars")

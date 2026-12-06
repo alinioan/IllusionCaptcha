@@ -23,7 +23,7 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
                                      ("none", "None of them"))
         shuffle_options = False
     elif category == "CafeWall":
-        prompt = "Look at the two tinted mortar lines. Where do they look closest together?"
+        prompt = "Look at the two mortar lines marked by dots in the margins. Where do they look closest together?"
         input_type = "single_select"
         config["options"] = _options(("left", "At the left end"), ("right", "At the right end"),
                                      ("same", "The same all along"))
@@ -78,7 +78,7 @@ def presentation(category: str, args: dict, rng: np.random.Generator) -> dict:
         input_type = "radio_plus_slider"
         objects = [(object_id, object_id.replace("_", " ").replace("-", " ").capitalize())
                    for object_id in args["object_ids"]]
-        config["options"] = _options(*objects, ("none", "No hidden object / Niciun obiect"))
+        config["options"] = _options(*objects, ("none", "No hidden object"))
         config["slider"] = _slider("Clarity of the motion-camouflaged object", 0, 10,
                                    left_label="Completely hidden / indistinguishable",
                                    right_label="Immediately and clearly recognizable in motion")

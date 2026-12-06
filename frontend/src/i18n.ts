@@ -2,6 +2,31 @@ export type Language = 'ro' | 'en';
 
 export const UI_COPY = {
     ro: {
+        homeLogoLabel: 'Illusion CAPTCHA – Pagina principală',
+        pageTitle: 'Illusion CAPTCHA — Laborator de percepție',
+        pageDescription: 'Explorează cinci iluzii optice în laboratorul interactiv de percepție vizuală.',
+        tagline: 'test de percepție umană',
+        selectLanguage: 'Alege limba',
+        chooseHowToContinue: 'Alege cum vrei să continui',
+        openPresentation: 'Mergi la prezentare',
+        openTest: 'Mergi la test',
+        startHumanTest: 'Susține testul ca om',
+        startAiDemo: 'Urmărește demonstrația cu IA',
+        back: 'Înapoi',
+        previousSlide: 'Diapozitivul anterior',
+        nextSlide: 'Diapozitivul următor',
+        ai: 'IA',
+        aiScanning: 'Analizează iluzia…',
+        aiSelected: 'Răspuns ales',
+        aiActive: 'Activă',
+        aiScanningStimulus: 'IA analizează stimulul vizual…',
+        aiPredefinedAnswer: 'Răspunsul predefinit al IA',
+        aiDemo: 'Demonstrație cu IA',
+        testComplete: 'Test finalizat!',
+        startFailed: 'Nu s-a putut porni sesiunea.',
+        submitFailed: 'Răspunsul nu a putut fi trimis.',
+        selectablePanels: 'Panouri vizuale selectabile',
+        unsupportedStimulus: 'Stimul vizual indisponibil',
         laboratory: 'Laborator de percepție vizuală',
         progress: 'Progres',
         study: 'Studiu',
@@ -11,7 +36,7 @@ export const UI_COPY = {
         loading: 'Se încarcă...',
         newSession: 'Sesiune nouă',
         sessionId: 'ID sesiune',
-        backendError: 'Eroare conexiune backend',
+        backendError: 'Eroare de comunicare cu serverul',
         retry: 'Reîncearcă sesiunea',
         initializing: 'Se inițializează sesiunea pe server...',
         protocol: 'Protocol',
@@ -33,7 +58,7 @@ export const UI_COPY = {
         selectIntersections: 'Selectează direct intersecțiile numerotate din imagine.',
         noDots: 'Nu observ niciun punct',
         perceivedSpeed: 'Viteză percepută:',
-        sample: 'Mostra',
+        sample: 'Paleta',
         apparentTilt: 'Înclinare aparentă față de axă (grade)',
         fadedPercentage: 'Procent estompat simultan',
         motionStrength: 'Intensitatea mișcării',
@@ -41,6 +66,31 @@ export const UI_COPY = {
         identical: 'Identice',
     },
     en: {
+        homeLogoLabel: 'Illusion CAPTCHA – Home',
+        pageTitle: 'Illusion CAPTCHA — Perception Laboratory',
+        pageDescription: 'Explore five optical illusions in the interactive visual perception laboratory.',
+        tagline: 'human perception test',
+        selectLanguage: 'Select language',
+        chooseHowToContinue: 'Choose how to continue',
+        openPresentation: 'View presentation',
+        openTest: 'Start the test',
+        startHumanTest: 'Take the test as a human',
+        startAiDemo: 'Watch the AI demo',
+        back: 'Back',
+        previousSlide: 'Previous slide',
+        nextSlide: 'Next slide',
+        ai: 'AI',
+        aiScanning: 'Analyzing the illusion…',
+        aiSelected: 'Answer selected',
+        aiActive: 'Active',
+        aiScanningStimulus: 'AI is analyzing the visual stimulus…',
+        aiPredefinedAnswer: 'Predefined AI answer',
+        aiDemo: 'AI demonstration',
+        testComplete: 'Test complete!',
+        startFailed: 'The session could not be started.',
+        submitFailed: 'The response could not be submitted.',
+        selectablePanels: 'Selectable visual panels',
+        unsupportedStimulus: 'Visual stimulus unavailable',
         laboratory: 'Visual Perception Laboratory',
         progress: 'Progress',
         study: 'Study',
@@ -72,7 +122,7 @@ export const UI_COPY = {
         selectIntersections: 'Select the numbered intersections directly in the image.',
         noDots: 'I do not see any dots',
         perceivedSpeed: 'Perceived speed:',
-        sample: 'Sample',
+        sample: 'Palette',
         apparentTilt: 'Apparent tilt from the axis (degrees)',
         fadedPercentage: 'Percentage that faded at once',
         motionStrength: 'Strength of motion',
@@ -83,4 +133,28 @@ export const UI_COPY = {
 
 export function getCopy(language: Language) {
     return UI_COPY[language];
+}
+
+const CHALLENGE_NAMES: Record<string, Record<Language, string>> = {
+    Blackhole: { ro: 'Gaura în expansiune', en: 'Expanding hole' },
+    CafeWall: { ro: 'Iluzia zidului de cafenea', en: 'Café wall illusion' },
+    Chromatic: { ro: 'Iluzie cromatică', en: 'Chromatic illusion' },
+    DakinPexc: { ro: 'Iluzia Dakin', en: 'Dakin illusion' },
+    Dotill: { ro: 'Iluzia punctelor', en: 'Dot illusion' },
+    Enigma: { ro: 'Enigma', en: 'Enigma' },
+    Eyecolour: { ro: 'Culoarea irisului', en: 'Iris color' },
+    Footsteps: { ro: 'Iluzia pașilor', en: 'Footsteps illusion' },
+    Grids2: { ro: 'Iluzia grilei', en: 'Grid illusion' },
+    Whiteill: { ro: 'Iluzia lui White', en: 'White’s illusion' },
+    CCOB: { ro: 'Iluzia Cornsweet', en: 'Cornsweet illusion' },
+    KineticCamouflage: { ro: 'Camuflaj în mișcare', en: 'Kinetic camouflage' },
+    DynamicShape: { ro: 'Formă în mișcare', en: 'Moving shape' },
+};
+
+export function getChallengeName(category: string, language: Language) {
+    return CHALLENGE_NAMES[category]?.[language] ?? getCopy(language).visualStimulus;
+}
+
+export function formatNumber(value: number, language: Language) {
+    return new Intl.NumberFormat(language).format(value);
 }

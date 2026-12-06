@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ChallengeWorkspace} from './components/challenge/ChallengeWorkspace';
+import {HomeLogo} from './components/common/HomeLogo';
 import {PresentationDeck} from './components/presentation/PresentationDeck';
 import {ChallengeDefinition, ChallengeResponsePayload} from './types/challenge.types';
 import {
@@ -10,13 +11,12 @@ import {
 } from './services/captchaApi';
 import verifiedImg from './images/human.png';
 import unverifiedImg from './images/robot.png';
-import {getCopy, Language} from './i18n';
+import {formatNumber, getChallengeName, getCopy, Language} from './i18n';
 
 type AppView = 'landing' | 'presentation' | 'test';
 type TestMode = 'human' | 'ai';
 
 const SESSION_TOTAL_TESTS = 5;
-const SESSION_MIN_PASSES = 4;
 
 const STAR_COLORS = ['#8351d8', '#ed65b9', '#69a5dc', '#f0b94c', '#9ec8ba'];
 
@@ -40,16 +40,12 @@ function getPredefinedAiAnswer(challenge: ChallengeDefinition): any {
     }
 
     if (challenge.inputType === 'radio_plus_slider') {
-        const firstOption = challenge.options?.[0] ?? '';
+        const firstOption = challenge.options?.[0]?.value ?? '';
         const defaultSlider = challenge.sliderConfig?.defaultValue ?? 0;
         return {option: firstOption, slider: defaultSlider};
     }
 
-    if (Array.isArray(challenge.options) && challenge.options.length > 0) {
-        return challenge.options[0];
-    }
-
-    return null;
+    return challenge.options?.[0]?.value ?? null;
 }
 
 function Starfield({celebration = false}: { celebration?: boolean }) {
@@ -79,85 +75,62 @@ function Starfield({celebration = false}: { celebration?: boolean }) {
     );
 }
 
-function ThinkingOverlay({language}: { language: Language }) {
-    return (
-        <div className="thinking-overlay" role="status" aria-live="polite">
-            <div className="thinking-card">
-                <div className="brain-sketch" aria-hidden="true">
-                    <svg viewBox="0 0 96 76">
-                        <path
-                            d="M47 64c-8 7-22 2-22-9-11-2-14-17-4-23-4-12 11-21 20-13 6-10 23-5 22 7 12-1 18 13 10 21 7 9 0 21-10 21-3 10-17 13-25 5-6 7-17 6-21 0Z"/>
-                        <path
-                            d="M48 20v43M34 28c10 2 12 8 14 15M62 31c-8 2-12 7-14 14M33 51c6-5 10-5 15-3M64 51c-7-5-11-4-16 0"/>
-                        {[['30', '25'], ['64', '30'], ['31', '53'], ['62', '52'], ['48', '43']].map(([cx, cy], i) =>
-                            <circle key={i} cx={cx} cy={cy} r="3"/>)}
-                    </svg>
-                </div>
-                <div>
-                    <strong>The Brain is Thinking…</strong>
-                    <span>{language === 'ro' ? 'procesăm percepția vizuală' : 'processing visual perception'}</span>
-                </div>
-            </div>
-        </div>
-    );
-}
-
 export function App() {
     const [view, setView] = useState<AppView>('landing');
     const [presentationSlide, setPresentationSlide] = useState(0);
     const [testMode, setTestMode] = useState<TestMode>('human');
     const [aiPhase, setAiPhase] = useState<'idle' | 'scanning' | 'selected'>('idle');
-    const [aiChosenPreview, setAiChosenPreview] = useState<string>('');
 
     const [language, setLanguage] = useState<Language>(() => {
         const saved = window.localStorage.getItem('illusion-captcha-language');
         return saved === 'en' ? 'en' : 'ro';
     });
-    const languageRef = useRef(language);
+    const homeNavigation = useRef(0);
     const [session, setSession] = useState<SessionResponse | null>(null);
     const [isStartingSession, setIsStartingSession] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [apiError, setApiError] = useState<string | null>(null);
+    const [apiError, setApiError] = useState<'startFailed' | 'submitFailed' | null>(null);
     const [imgError, setImgError] = useState(false);
 
     const [pressedNewSession, setPressedNewSession] = useState(false);
     const copy = getCopy(language);
 
     useEffect(() => {
-        languageRef.current = language;
         window.localStorage.setItem('illusion-captcha-language', language);
         document.documentElement.lang = language;
-        document.title = language === 'ro'
-            ? 'Illusion CAPTCHA — Laborator de percepție'
-            : 'Illusion CAPTCHA — Perception Laboratory';
-    }, [language]);
+        document.title = copy.pageTitle;
+        document.querySelector('meta[name="description"]')?.setAttribute('content', copy.pageDescription);
+    }, [copy, language]);
+
+    const goHome = () => {
+        homeNavigation.current += 1;
+        setView('landing');
+        setSession(null);
+        setIsStartingSession(false);
+        setIsSubmitting(false);
+        setApiError(null);
+        window.scrollTo({top: 0, behavior: 'instant'});
+    };
 
     const initSession = useCallback(async () => {
+        const navigation = homeNavigation.current;
         setIsStartingSession(true);
         setApiError(null);
         setImgError(false);
         setAiPhase('idle');
-        setAiChosenPreview('');
         setPressedNewSession(true);
         window.setTimeout(() => setPressedNewSession(false), 180);
 
         try {
             const started = await startNewSession({
                 totalTests: SESSION_TOTAL_TESTS,
-                minPassesRequired: SESSION_MIN_PASSES,
-                language: languageRef.current,
             });
-            setSession(started);
-        } catch (err) {
-            setApiError(
-                err instanceof Error
-                    ? err.message
-                    : languageRef.current === 'ro'
-                        ? 'Nu s-a putut inițializa sesiunea.'
-                        : 'Could not initialize the session.'
-            );
+            if (navigation === homeNavigation.current) setSession(started);
+        } catch {
+            if (navigation !== homeNavigation.current) return;
+            setApiError('startFailed');
         } finally {
-            setIsStartingSession(false);
+            if (navigation === homeNavigation.current) setIsStartingSession(false);
         }
     }, []);
 
@@ -180,27 +153,22 @@ export function App() {
     const handleSubmission = useCallback(async (payload: ChallengeResponsePayload) => {
         if (!session?.session_id || isSubmitting) return;
 
+        const navigation = homeNavigation.current;
         setIsSubmitting(true);
         setApiError(null);
 
         try {
-            const [updatedSession] = await Promise.all([
-                submitSessionAnswer(session.session_id, payload, language),
-                new Promise((resolve) => window.setTimeout(resolve, 950)),
-            ]);
-            setSession(updatedSession);
-        } catch (err) {
-            setApiError(
-                err instanceof Error
-                    ? err.message
-                    : language === 'ro'
-                        ? 'Eroare la trimiterea răspunsului.'
-                        : 'Could not submit the response.'
+            const updatedSession = await submitSessionAnswer(
+                session.session_id, session.current_test, payload
             );
+            if (navigation === homeNavigation.current) setSession(updatedSession);
+        } catch {
+            if (navigation !== homeNavigation.current) return;
+            setApiError('submitFailed');
         } finally {
-            setIsSubmitting(false);
+            if (navigation === homeNavigation.current) setIsSubmitting(false);
         }
-    }, [isSubmitting, language, session?.session_id]);
+    }, [isSubmitting, session?.current_test, session?.session_id]);
 
     // Animația și selecția răspunsului predefinit pentru modul AI
     useEffect(() => {
@@ -210,25 +178,14 @@ export function App() {
         }
 
         const aiAnswer = getPredefinedAiAnswer(currentChallenge);
-        const formattedPreview =
-            typeof aiAnswer === 'object' && aiAnswer !== null
-                ? JSON.stringify(aiAnswer)
-                : String(aiAnswer ?? '');
-
         setAiPhase('scanning');
-        setAiChosenPreview(formattedPreview);
 
         const selectTimer = window.setTimeout(() => {
             setAiPhase('selected');
-            const inputEl = document.querySelector('.answer-ui input, .answer-ui select, .answer-ui textarea') as HTMLElement | null;
-            if (inputEl && typeof aiAnswer === 'string') {
-                const labels = Array.from(document.querySelectorAll('.answer-ui label'));
-                const matchingLabel = labels.find((lbl) => lbl.textContent?.trim() === aiAnswer.trim());
-                const radioInput = matchingLabel?.querySelector('input[type="radio"], input[type="checkbox"]') as HTMLInputElement | null;
-                if (radioInput && !radioInput.checked) {
-                    radioInput.click();
-                }
-            }
+            const option = typeof aiAnswer === 'string' ? aiAnswer : aiAnswer?.option;
+            const radio = Array.from(document.querySelectorAll<HTMLInputElement>('.answer-ui input[type="radio"]'))
+                .find((input) => input.value === option);
+            radio?.click();
         }, 1200);
 
         const submitTimer = window.setTimeout(() => {
@@ -247,23 +204,23 @@ export function App() {
     }, [currentChallenge, handleSubmission, isSubmitting, testMode, view]);
 
     const isVerified = session?.status === 'VERIFIED_HUMAN';
-    const progressCurrent = session
-        ? session.status === 'in_progress'
-            ? session.current_test
-            : session.total_tests
-        : 0;
+    const progressCurrent = session?.current_test ?? 0;
     const progressTotal = session?.total_tests ?? SESSION_TOTAL_TESTS;
-    const headerCategoryLabel = view === 'landing'
-        ? 'start'
-        : view === 'presentation'
-            ? (language === 'ro' ? 'prezentare' : 'presentation')
-            : currentChallenge
-                ? currentChallenge.category
-                : session?.status === 'VERIFIED_HUMAN'
-                    ? copy.verified
-                    : session?.status === 'VERIFICATION_FAILED'
-                        ? copy.unverified
-                        : copy.session;
+    const progressLabel = progressTotal > SESSION_TOTAL_TESTS
+        ? String(progressCurrent)
+        : `${progressCurrent} / ${progressTotal}`;
+    const headerCategoryLabel = currentChallenge
+        ? getChallengeName(currentChallenge.category, language)
+        : session?.status === 'VERIFIED_HUMAN'
+            ? copy.verified
+            : session?.status === 'VERIFICATION_FAILED'
+                ? copy.unverified
+                : copy.session;
+    const aiAnswer = testMode === 'ai' && currentChallenge ? getPredefinedAiAnswer(currentChallenge) : null;
+    const aiOption = typeof aiAnswer === 'string' ? aiAnswer : aiAnswer?.option;
+    const aiChosenPreview = typeof aiAnswer === 'number'
+        ? formatNumber(aiAnswer, language)
+        : currentChallenge?.options?.find((option) => option.value === aiOption)?.label;
 
     const hideLogo = view === 'presentation';
     const hideLanguageSwitch =
@@ -277,9 +234,8 @@ export function App() {
             <div className="app-header">
                 {!hideLogo && (
                     <header className="brand-lockup">
-                        <h1>Illusion CAPTCHA</h1>
-                        <span className="brand-sparkle" aria-hidden="true">✦</span>
-                        <p className="hand-note">{language === 'ro' ? 'test de percepție umană' : 'human perception test'}</p>
+                        <HomeLogo language={language} onClick={goHome}/>
+                        <p className="hand-note">{copy.tagline}</p>
                     </header>
                 )}
 
@@ -287,7 +243,7 @@ export function App() {
                     <div className="flex flex-wrap items-center gap-3">
                         {!hideLanguageSwitch && (
                             <div className="language-switch"
-                                 aria-label={language === 'ro' ? 'Selectează limba' : 'Select language'}>
+                                 aria-label={copy.selectLanguage}>
                                 {(['ro', 'en'] as const).map((option) => (
                                     <button
                                         key={option}
@@ -305,21 +261,21 @@ export function App() {
                         {view === 'test' && (
                             <>
                                 <div className="progress-pill"
-                                     aria-label={`${copy.progress}: ${progressCurrent} / ${progressTotal}`}>
-                                    <span>{progressCurrent} / {progressTotal}</span>
+                                     aria-label={`${copy.progress}: ${progressLabel}`}>
+                                    <span>{progressLabel}</span>
                                 </div>
                                 <div className="session-pill">
                                     <span>{copy.session}: </span><strong>{headerCategoryLabel}</strong>
                                 </div>
                                 {testMode === 'ai' && (
                                     <div className="session-pill animate-pulse">
-                                        <span>AI: </span>
+                                        <span>{copy.ai}: </span>
                                         <strong>
                                             {aiPhase === 'scanning'
-                                                ? 'analizează iluzia…'
+                                                ? copy.aiScanning
                                                 : aiPhase === 'selected'
-                                                    ? `alege: ${aiChosenPreview}`
-                                                    : 'activ'}
+                                                    ? copy.aiSelected
+                                                    : copy.aiActive}
                                         </strong>
                                     </div>
                                 )}
@@ -343,7 +299,7 @@ export function App() {
                 <div
                     className="mx-auto mb-6 max-w-[1280px] border border-[#B85A50] bg-[#FCFBF9] p-4 text-sm text-[#7A2E28]">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="font-bold">{copy.backendError}: {apiError}</span>
+                        <span className="min-w-0 break-words font-bold">{copy.backendError}: {copy[apiError]}</span>
                         <button
                             type="button"
                             onClick={() => void initSession()}
@@ -357,9 +313,9 @@ export function App() {
 
             {view === 'landing' ? (
                 <div
-                    className="mx-auto flex min-h-[calc(100vh-140px)] max-w-[920px] flex-1 flex-col items-center justify-center px-4 text-center">
+                    className="mx-auto flex w-full max-w-[920px] flex-1 flex-col items-center justify-center px-2 py-8 text-center sm:px-4">
                     <h2 className="question-title text-4xl sm:text-5xl">
-                        {language === 'ro' ? 'Alege cum vrei să continui' : 'Choose how to continue'}
+                        {copy.chooseHowToContinue}
                     </h2>
 
                     <div className="mt-10 flex flex-wrap items-center justify-center gap-5">
@@ -371,14 +327,14 @@ export function App() {
                             }}
                             className="new-session-button px-7 py-4 text-base sm:text-lg"
                         >
-                            mergi la prezentare
+                            {copy.openPresentation}
                         </button>
                         <button
                             type="button"
                             onClick={() => startTestWithMode('human')}
                             className="new-session-button px-7 py-4 text-base sm:text-lg"
                         >
-                            mergi la test
+                            {copy.openTest}
                         </button>
                     </div>
                 </div>
@@ -388,23 +344,23 @@ export function App() {
                     onSlideChange={setPresentationSlide}
                     onStartHumanTest={() => startTestWithMode('human')}
                     onStartAiDemo={() => startTestWithMode('ai')}
-                    onBackToStart={() => setView('landing')}
+                    onBackToStart={goHome}
                 />
             ) : isStartingSession && !session ? (
                 <div
-                    className="mx-auto max-w-[1280px] border border-[#E0DDD5] bg-[#FCFBF9] p-10 text-center text-sm text-[#64615B]">
+                    className="mx-auto w-full max-w-[1280px] border border-[#E0DDD5] bg-[#FCFBF9] p-5 text-center text-sm text-[#64615B] sm:p-10">
                     {copy.initializing}
                 </div>
             ) : currentChallenge && session?.status === 'in_progress' ? (
-                <div className={testMode === 'ai' ? 'relative' : ''}>
+                <main className="challenge-main">
                     {testMode === 'ai' && (
-                        <div className="mx-auto mb-4 flex max-w-[1440px] items-center justify-between px-2">
+                        <div className="mx-auto mb-4 flex w-full max-w-[76rem] items-center justify-between px-2">
                             <span className="hand-note">
                                 {aiPhase === 'scanning'
-                                    ? '✦ AI scanează stimulul vizual...'
-                                    : aiPhase === 'selected'
-                                        ? `✦ AI a selectat răspunsul predefinit: ${aiChosenPreview}`
-                                        : '✦ Mod demonstrație AI'}
+                                    ? `✦ ${copy.aiScanningStimulus}`
+                                    : aiPhase === 'selected' && aiChosenPreview
+                                        ? `✦ ${copy.aiPredefinedAnswer}: ${aiChosenPreview}`
+                                        : `✦ ${copy.aiDemo}`}
                             </span>
                         </div>
                     )}
@@ -416,7 +372,7 @@ export function App() {
                         onSubmit={(payload) => void handleSubmission(payload)}
                         isSubmitting={isSubmitting}
                     />
-                </div>
+                </main>
             ) : session ? (
                 <div className="completion-wrap">
                     <Starfield celebration/>
@@ -426,11 +382,11 @@ export function App() {
                                 src={finalImageUrl}
                                 alt={isVerified ? copy.verified : copy.unverified}
                                 onError={() => setImgError(true)}
-                                className="h-32 w-32 object-contain"
+                                className="completion-illustration"
                             />
                         ) : isVerified ? (
                             <div
-                                className="flex h-32 w-32 items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
+                                className="completion-illustration flex items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
                                 <svg width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
                                     <circle cx="42" cy="27" r="14" fill="#18181B" fillOpacity="0.08" stroke="#18181B"
                                             strokeWidth="3"/>
@@ -443,7 +399,7 @@ export function App() {
                             </div>
                         ) : (
                             <div
-                                className="flex h-32 w-32 items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
+                                className="completion-illustration flex items-center justify-center border border-[#D7D3CA] bg-[#F5F3EE]">
                                 <svg width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
                                     <line x1="42" y1="10" x2="42" y2="22" stroke="#475569" strokeWidth="3"
                                           strokeLinecap="round"/>
@@ -458,7 +414,7 @@ export function App() {
                         )}
 
                         <h2 className="completion-title">
-                            {isVerified ? (language === 'ro' ? 'Test finalizat!' : 'Test complete!') : copy.unverified}
+                            {isVerified ? copy.testComplete : copy.unverified}
                         </h2>
 
                         <p className="completion-caption">{isVerified ? copy.verified : copy.unverified}</p>
@@ -473,8 +429,6 @@ export function App() {
                     </div>
                 </div>
             ) : null}
-
-            {isSubmitting && <ThinkingOverlay language={language}/>}
         </div>
     );
 }

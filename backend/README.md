@@ -22,11 +22,11 @@ python generate_assets.py --count 4 --fail-on-missing-sources
 
 By default the generator writes `illusions/manifest.json` and `illusions/assets/` relative to the working directory. Use `--categories Blackhole CafeWall Enigma Footsteps DakinPexc` to generate comparisons only. Use `--out` and `--manifest` to direct a preview batch to a separate location, since each CLI run writes a complete catalog for its requested categories.
 
-The comparison layouts use two columns. Blackhole panels are 640×640, Enigma panels are 512×512, Footsteps loops are 504×288, and DakinPexc panels are 480×480. Sorceress provides the compatible base stimuli. The generator aligns and labels the panels and builds the controls. The active [technical specification](../.dev/perceptual_illusion_captcha_specification.md) lists all 10 categories, their scoring, and source requirements.
+The comparison layouts use two columns. Blackhole panels are 640×640, Enigma panels are 512×512, Footsteps loops are 504×288, and DakinPexc panels are 480×480. Sorceress provides the compatible base stimuli. The generator uses numbers and letters inside the images so the same media works in English and Romanian. Regenerate older catalogs to replace comparison assets with English embedded labels. The active [technical specification](../.dev/perceptual_illusion_captcha_specification.md) lists all 10 categories, their scoring, and source requirements.
 
 ## Catalog and media
 
-The backend loads `backend/illusion_generation/illusions/manifest.json` and serves media from its sibling `assets/` directory. It samples one pregenerated item per selected category at session start. Items can be reused across sessions. A manifest with too few distinct categories for the requested session returns `503`. Production use with one-time issues requires a pool that atomically reserves entries and replenishes stock in the background.
+The backend loads `backend/illusion_generation/illusions/manifest.json` and serves media from its sibling `assets/` directory. It samples one pregenerated item per selected category at session start. Extra challenges use unseen items first. Once the catalog is exhausted, items can repeat, with a different challenge on consecutive tests. A manifest with too few distinct categories for the requested session returns `503`. Production use with one-time issues requires a pool that atomically reserves entries and replenishes stock in the background.
 
 - `get_input_file()` and `get_manifest()` load server-only challenge input from the illusions directory.
 - `get_media_asset()` resolves paths beneath its asset directory; manifest media URLs use `/assets/<relative-path>`.
@@ -59,12 +59,15 @@ flowchart TD
     U -->|Yes| U1[Record failed test; ignore submitted answer]
     U -->|No| L[Evaluate payload against hidden rules]
     U1 --> M
-    L --> M{More challenges?}
+    L --> M{More initial challenges?}
     M -->|Yes| N[Advance session; return next challenge]
     N --> I
-    M -->|No| O{Pass threshold met?}
+    M -->|No| O{Overall accuracy above 66%?}
     O -->|Yes| P[VERIFIED_HUMAN and token]
-    O -->|No| Q[VERIFICATION_FAILED]
+    O -->|No| Q{Twelve answers recorded?}
+    Q -->|Yes| V[VERIFICATION_FAILED]
+    Q -->|No| W[Add one challenge]
+    W --> N
     A -->|GET /api/session/id/status| S{Session TTL expired?}
     S -->|Yes| T1
     S -->|No| R[Return progress or final status]
@@ -72,8 +75,9 @@ flowchart TD
 
 ## Session API
 
-- `POST /api/session/start`: optional JSON `total_tests` (3–11, default 5), `min_passes_required` (default 4, capped to `total_tests`), and `max_time_per_test_sec` (default 45). A request may choose a shorter per-test timeout but cannot raise the server maximum.
-- `POST /api/session/{session_id}/submit`: JSON `payload` plus non-negative `response_time_ms`. The server measures elapsed time using its monotonic clock; client timing is never used to determine whether an answer is late. A late submission counts as a failed test and advances the session. A submission receives the next challenge, not its individual verdict.
+- `POST /api/session/start` accepts the initial `total_tests` (3–11, default 5) and optional `max_time_per_test_sec` (default 45). A request may choose a shorter per-test timeout but cannot raise the server maximum.
+- `POST /api/session/{session_id}/submit` accepts `payload`, non-negative `response_time_ms`, and the optional `current_test` returned by the API. Including `current_test` allows the same submission to be retried without counting it twice. The server uses its monotonic clock to measure elapsed time and counts a late submission as incorrect.
+- After the initial challenges, overall accuracy must be strictly above 66% to pass. When the score is 66% or lower, the response stays `in_progress` and adds one challenge, up to 12 in total. Every answer in the session counts toward the score. If the score is still 66% or lower after the 12th answer, the response is `VERIFICATION_FAILED`.
 - `GET /api/session/{session_id}/status`: returns progress or the final status. A `verification_token` is returned only after `VERIFIED_HUMAN`.
 
 Sessions have an absolute 15-minute TTL by default. Expired sessions are removed on session API activity, and attempts to access an expired session return `410 Gone`. Set `CAPTCHA_SESSION_TTL_SECONDS` to configure the TTL (1–86400 seconds), and `CAPTCHA_MAX_TIME_PER_TEST_SEC` to configure the server-enforced per-test ceiling (1–3600 seconds). Session data is in-memory and lost on restart; use shared persistent storage and add rate limiting at the edge for multi-worker or production deployments.
@@ -86,14 +90,14 @@ From the repository root, run the unit and manifest-backed integration tests:
 .\backend\.venv\Scripts\python.exe -m unittest backend.tests.test_server -v
 ```
 
-The manifest-backed tests load the current `illusions\manifest.json`, confirm every referenced asset exists, create a session, and submit test-only payloads that satisfy the hidden rules until the session returns `VERIFIED_HUMAN`. They also cover timeout, TTL, and the final failed-verification path.
+The tests cover timeout, session expiry, and both outcomes on the 12th challenge. The manifest-backed tests also confirm that the generated assets exist and a session can return `VERIFIED_HUMAN`.
 
 For a live HTTP smoke test, start Uvicorn using the command above, then in another PowerShell terminal:
 
 ```powershell
 $base = "http://127.0.0.1:8000"
 $session = Invoke-RestMethod "$base/api/session/start" -Method Post `
-  -ContentType "application/json" -Body '{"total_tests":3,"min_passes_required":3}'
+  -ContentType "application/json" -Body '{"total_tests":3}'
 Invoke-WebRequest "$base$($session.challenge.assets[0].url)" -UseBasicParsing
 
 $body = '{"payload":{},"response_time_ms":1}'
@@ -104,4 +108,4 @@ $body = '{"payload":{},"response_time_ms":1}'
 Invoke-RestMethod "$base/api/session/$($session.session_id)/status"
 ```
 
-The empty payloads intentionally fail, so the final status should be `VERIFICATION_FAILED`. Use the automated manifest-backed test to exercise a successful verification without exposing the answer rules to the client.
+The empty payloads count as incorrect. The session should still be `in_progress` with `current_test` and `total_tests` both set to 4.

@@ -39,7 +39,7 @@ See [the backend README](../backend/README.md) for regeneration, API payloads, a
   "assets": [
     { "id": "img_1", "url": "/assets/095ee9006f57f799f5b32547.png", "label": null }
   ],
-  "prompt": "Look at the two tinted mortar lines. Where do they look closest together?",
+  "prompt": "Look at the two mortar lines marked by dots in the margins. Where do they look closest together?",
   "instruction_hint": "Answer based on your first visual impression.",
   "input_type": "single_select",
   "input_config": {
@@ -64,8 +64,8 @@ The backend keeps selected challenges, progress, pass count, server timestamps, 
 
 ## 4. Testing Loop & Session Flow
 
-* **Start.** `POST /api/session/start` accepts `total_tests` from 3 to 11 (default 5), optional `min_passes_required` (defaults to the smaller of 4 and `total_tests`), and optional `max_time_per_test_sec` (default server ceiling of 45 seconds). The server samples distinct categories and returns 503 if the catalog has too few.
-* **Submit.** `POST /api/session/{id}/submit` accepts `payload` and nonnegative `response_time_ms`. The server measures the deadline on its own clock. Each submission advances the session. A late submission counts as a fail.
+* **Start.** `POST /api/session/start` accepts an initial `total_tests` from 3 to 11 (default 5) and optional `max_time_per_test_sec` (default server ceiling of 45 seconds). The server samples distinct categories and returns 503 if the catalog has too few.
+* **Submit.** `POST /api/session/{id}/submit` accepts `payload`, nonnegative `response_time_ms`, and optional `current_test` to prevent retries from counting twice. The server measures the deadline on its own clock and counts late submissions as incorrect. After the initial tests, the session passes as soon as cumulative accuracy is strictly above 66%. At 66% or lower the server adds one challenge and updates `total_tests`, up to 12 in total. It serves unused catalog entries before reusing them. If cumulative accuracy is still 66% or lower after the 12th answer, the session ends with `VERIFICATION_FAILED`.
 * **Status.** `GET /api/session/{id}/status` returns the current challenge or final verdict. Individual scores stay server-side during the session. Sessions expire after 15 minutes by default.
 * **Catalog lifecycle.** The current backend can reuse a catalog entry across sessions. A production pool with single-use challenges needs atomic reservation and background replenishment.
 
@@ -93,8 +93,8 @@ Each category below specifies the **Media Format**, **User Prompt**, **Input Typ
 
 #### 2b. Where is the gap narrowest?
 
-* **Media:** One PNG with an 800×504 field of subtly tinted Sorceress tiles separated by 5 px mortar. Bricks are stretched horizontally by about 10–19%. Seeded row pitches vary from 50 to 62 px, averaging 56 px. The two selected mortar lines have a blue-green tint close in brightness to the gray mortar. The tile field can be mirrored horizontally. About one in four generated items is a **twin** whose white and pale green mortar stay brighter than the light tiles.
-* **Prompt:** *"Look at the two tinted mortar lines. Where do they look closest together?"*
+* **Media:** One PNG with 12–15 rows of grayscale Sorceress tiles spaced 80 px apart vertically, with 5 px gray mortar. Tile width and shades vary across items. Red dots in the side margins mark the two selected lines. The field can shift or mirror horizontally. About one in four generated items is a **twin** with white mortar and light gray tiles.
+* **Prompt:** *"Look at the two mortar lines marked by dots in the margins. Where do they look closest together?"*
 * **Input type:** `single_select` with `left` ("At the left end"), `right` ("At the right end"), or `same` ("The same all along").
 * **PASS:** Select the predicted narrow end for the highlighted row, accounting for mirroring. For a twin, select "The same all along." **FAIL:** Any other selection.
 * **Chance baseline:** `q = 1/3` (about `0.33`) for uniform random selection among three choices.
@@ -227,7 +227,7 @@ The recognized extensions are `.png`, `.jpg`, and `.jpeg`. The generator ignores
 | Category | Renderer and composition | Private scoring data |
 | --- | --- | --- |
 | Blackhole | `sorceress.blackhole` renders the target at native size, including its circular dot lattice. The wrapper derives flat and reversed controls using a second render with dots suppressed, then copies the target's dot positions into both controls. | `panel_order`, `correct_option` |
-| CafeWall | `sorceress.cafeWall` renders a seeded tint with gray mortar at level 128. The wrapper stretches horizontally, trims the row interiors to varied heights, mirrors, and tints the two lines bordering the selected row. A seeded draw selects the white-mortar twin at a 25% rate. | `highlighted_row`, `highlighted_lines`, `highlight_rgb`, `mortar_centres`, `mirror_x`, `twin`, `correct_option` |
+| CafeWall | `sorceress.cafeWall` renders the staggered tile pattern. The wrapper varies tile width, row count, and gray levels, shifts or mirrors the field, and marks the two lines bordering the selected row with red margin dots. A seeded draw selects the white-mortar twin at a 25% rate. | `highlighted_row`, `highlighted_lines`, `marker_rgb`, `field_margin`, `mortar_centres`, `brick_period`, `row_count`, `phase_x`, `mirror_x`, `twin`, `correct_option` |
 | Chromatic | `sorceress.chromatic` produces the fixed CMCCAT2000 and grayscale frames. The wrapper adds four three-color palettes and preserves their exact RGBs through GIF encoding. | `swatch_roles`, `option_order` |
 | DakinPexc | `sorceress.dakinPex` renders the four panels. The wrapper checks target pixels, can introduce a single control, and shuffles their positions. | `panel_positions`, `illusion_panels`, `control_panels` |
 | Enigma | `sorceress.enigma` renders all three panels. The wrapper suppresses circle or line drawing for the controls and applies a common fixation marker. | `panel_order`, `correct_option` |

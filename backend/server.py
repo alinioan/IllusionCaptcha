@@ -24,7 +24,8 @@ DATA_DIR = Path(os.environ.get("CAPTCHA_DATA_DIR", ILLUSIONS_DIR)).resolve()
 ASSET_DIR = Path(os.environ.get("CAPTCHA_ASSET_DIR", ILLUSIONS_DIR / "assets")).resolve()
 MANIFEST_FILENAME = os.environ.get("CAPTCHA_MANIFEST_FILENAME", "manifest.json")
 DEFAULT_TOTAL_TESTS = 5
-DEFAULT_MIN_PASSES = 4
+MAX_SESSION_TESTS = 12
+PASS_THRESHOLD_PERCENT = 66
 MAX_TIME_PER_TEST_SEC = int(os.environ.get("CAPTCHA_MAX_TIME_PER_TEST_SEC", "45"))
 SESSION_TTL_SECONDS = int(os.environ.get("CAPTCHA_SESSION_TTL_SECONDS", "900"))
 if not 1 <= MAX_TIME_PER_TEST_SEC <= 3600:
@@ -51,7 +52,6 @@ class ManifestError(Exception):
 
 class StartSessionRequest(BaseModel):
     total_tests: int = Field(default=DEFAULT_TOTAL_TESTS, ge=3, le=11)
-    min_passes_required: int | None = Field(default=None, ge=1, le=11)
     max_time_per_test_sec: int = Field(
         default=MAX_TIME_PER_TEST_SEC,
         ge=1,
@@ -62,12 +62,14 @@ class StartSessionRequest(BaseModel):
 class SubmitRequest(BaseModel):
     payload: dict[str, Any]
     response_time_ms: int = Field(ge=0)
+    current_test: int | None = Field(default=None, ge=1)
 
 
 @dataclass
 class Session:
     challenges: list[dict[str, Any]]
-    min_passes_required: int
+    catalog: list[dict[str, Any]]
+    remaining_challenges: list[dict[str, Any]]
     max_time_per_test_sec: int
     created_at: float
     challenge_started_at: float
@@ -165,14 +167,6 @@ def _get_session(session_id: str, now: float) -> Session:
     return session
 
 
-def _finish_session(session: Session) -> None:
-    if session.passed >= session.min_passes_required:
-        session.status = "VERIFIED_HUMAN"
-        session.verification_token = secrets.token_urlsafe(32)
-    else:
-        session.status = "VERIFICATION_FAILED"
-
-
 def _advance_session(
     session: Session,
     passed: bool,
@@ -190,10 +184,24 @@ def _advance_session(
         }
     )
     session.current_index += 1
-    if session.current_index < len(session.challenges):
-        session.challenge_started_at = now
-    else:
-        _finish_session(session)
+    if session.current_index == len(session.challenges):
+        if session.passed * 100 > session.current_index * PASS_THRESHOLD_PERCENT:
+            session.status = "VERIFIED_HUMAN"
+            session.verification_token = secrets.token_urlsafe(32)
+            return
+
+        if session.current_index >= MAX_SESSION_TESTS:
+            session.status = "VERIFICATION_FAILED"
+            return
+
+        if not session.remaining_challenges:
+            session.remaining_challenges = [
+                candidate for candidate in session.catalog if candidate is not challenge
+            ]
+            random.shuffle(session.remaining_challenges)
+        session.challenges.append(session.remaining_challenges.pop())
+
+    session.challenge_started_at = now
 
 
 def _number_from_payload(payload: dict[str, Any], preferred_key: str = "slider") -> float | None:
@@ -408,20 +416,18 @@ def start_session(request: StartSessionRequest) -> dict[str, Any]:
 
     selected_categories = random.sample(list(by_category), request.total_tests)
     selected = [random.choice(by_category[category]) for category in selected_categories]
-    min_passes = request.min_passes_required
-    if min_passes is None:
-        min_passes = min(DEFAULT_MIN_PASSES, request.total_tests)
-    if min_passes > request.total_tests:
-        raise HTTPException(
-            status_code=422,
-            detail="min_passes_required cannot exceed total_tests",
-        )
+    selected_ids = {challenge["challenge_id"] for challenge in selected}
+    remaining = [
+        challenge for challenge in available if challenge["challenge_id"] not in selected_ids
+    ]
+    random.shuffle(remaining)
 
     created_at = time.monotonic()
     session_id = secrets.token_urlsafe(24)
     session = Session(
         challenges=selected,
-        min_passes_required=min_passes,
+        catalog=available,
+        remaining_challenges=remaining,
         max_time_per_test_sec=request.max_time_per_test_sec,
         created_at=created_at,
         challenge_started_at=created_at,
@@ -433,11 +439,15 @@ def start_session(request: StartSessionRequest) -> dict[str, Any]:
 
 @app.post("/api/session/{session_id}/submit")
 def submit_session(session_id: str, request: SubmitRequest) -> dict[str, Any]:
-    now = time.monotonic()
     with _sessions_lock:
+        now = time.monotonic()
         session = _get_session(session_id, now)
+        if request.current_test is not None and request.current_test <= session.current_index:
+            return _session_response(session_id, session)
         if session.status != "in_progress":
             raise HTTPException(status_code=409, detail="Session is already complete")
+        if request.current_test is not None and request.current_test != session.current_index + 1:
+            raise HTTPException(status_code=409, detail="Submission is for a different test")
 
         current_challenge = session.challenges[session.current_index]
         elapsed = max(0.0, now - session.challenge_started_at)

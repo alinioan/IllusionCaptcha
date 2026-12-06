@@ -1,6 +1,6 @@
 import React from 'react';
 import { ChallengeDefinition } from '../../types/challenge.types';
-import { getCopy, Language } from '../../i18n';
+import { formatNumber, getCopy, Language } from '../../i18n';
 
 interface InputRendererProps {
     challenge: ChallengeDefinition;
@@ -164,7 +164,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                             {effectiveSliderConfig.label}
                         </span>
                         <span className="slider-value-badge font-data px-2.5 py-1 text-xs font-medium">
-                            {sliderVal > 0 && isCafeWall ? `+${sliderVal}` : sliderVal}
+                            {sliderVal > 0 && isCafeWall ? '+' : ''}{formatNumber(sliderVal, language)}
                             {effectiveSliderConfig.unit ?? ''}
                         </span>
                     </div>
@@ -186,6 +186,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
 
                     <input
                         type="range"
+                        aria-label={effectiveSliderConfig.label}
                         min={effectiveSliderConfig.min}
                         max={effectiveSliderConfig.max}
                         step={effectiveSliderConfig.step ?? 1}
@@ -321,7 +322,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                             : 'border-[#C9C5BC] bg-[#FCFBF9] text-[#55524D] hover:border-[#18181B]'
                     }`}
                 >
-                    {copy.nonePanels}
+                    {challenge.expectedConfig?.noneLabel ?? copy.nonePanels}
                 </button>
             </div>
         );
@@ -466,6 +467,7 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                         </div>
                         <input
                             type="range"
+                            aria-label={sliderConfig.label}
                             min={sliderConfig.min ?? 1}
                             max={sliderConfig.max ?? 5}
                             step={sliderConfig.step ?? 1}
@@ -531,12 +533,13 @@ export const InputRenderer: React.FC<InputRendererProps> = ({
                 <div className="mb-4 flex items-center justify-between gap-2">
                     <span className="text-sm font-medium text-[#55524D]">{cfg.label}</span>
                     <span className="slider-value-badge font-data px-2.5 py-1 text-xs font-medium">
-                        {sliderVal > 0 ? `+${sliderVal}` : sliderVal}
+                        {sliderVal > 0 ? '+' : ''}{formatNumber(sliderVal, language)}
                     </span>
                 </div>
 
                 <input
                     type="range"
+                    aria-label={cfg.label}
                     min={cfg.min}
                     max={cfg.max}
                     step={cfg.step ?? 0.1}

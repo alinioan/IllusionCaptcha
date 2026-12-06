@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Language } from '../../i18n';
+import { getCopy, Language } from '../../i18n';
+import { HomeLogo } from '../common/HomeLogo';
 
 interface PresentationDeckProps {
     language: Language;
@@ -24,6 +25,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                                                                       onStartAiDemo,
                                                                       onBackToStart,
                                                                   }) => {
+    const copy = getCopy(language);
     const [slideIndex, setSlideIndex] = useState(0);
 
     const updateSlide = useCallback((nextIndex: number) => {
@@ -63,23 +65,16 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
     }, [goNext, goPrev]);
 
     return (
-        <div className="mx-auto flex min-h-[calc(100vh-110px)] w-full max-w-[1360px] flex-col justify-between px-6 pb-8 pt-2">
+        <div className="mx-auto flex w-full max-w-[1360px] flex-1 flex-col justify-between px-2 pb-8 pt-2 sm:px-6">
             {/* Slide 0: Logo centrat în mijloc cu subtitlu dedesubt */}
             {slideIndex === 0 && (
                 <div className="my-auto flex w-full flex-col items-center justify-center text-center">
-                    <div
-                        className="flex flex-col items-center justify-center"
-                        style={{
-                            transform: 'scale(1.65)',
-                            transformOrigin: 'center center',
-                        }}
-                    >
-                        <div className="brand-lockup" style={{ margin: 0 }}>
-                            <h1 className="font-black tracking-tight">Illusion CAPTCHA</h1>
-                            <span className="brand-sparkle" aria-hidden="true">✦</span>
+                    <div className="presentation-brand flex max-w-full flex-col items-center justify-center">
+                        <div className="brand-lockup">
+                            <HomeLogo language={language} onClick={onBackToStart} />
                         </div>
                         <p className="hand-note mt-2 text-center">
-                            {language === 'ro' ? 'test de percepție umană' : 'human perception test'}
+                            {copy.tagline}
                         </p>
                     </div>
                 </div>
@@ -93,7 +88,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                     </h2>
 
                     <div className="mt-8 grid w-full max-w-[980px] grid-cols-1 gap-5 text-left">
-                        <div className="session-pill flex flex-col items-start rounded-2xl px-7 py-6">
+                        <div className="presentation-note">
                             <span className="hand-note text-lg sm:text-xl">
                                 {language === 'ro' ? 'context / problemă' : 'context / problem'}
                             </span>
@@ -104,7 +99,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                             </p>
                         </div>
 
-                        <div className="session-pill flex flex-col items-start rounded-2xl px-7 py-6">
+                        <div className="presentation-note">
                             <span className="hand-note text-lg sm:text-xl">
                                 {language === 'ro' ? 'idee / iluzii vizuale' : 'idea / visual illusions'}
                             </span>
@@ -115,7 +110,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                             </p>
                         </div>
 
-                        <div className="session-pill flex flex-col items-start rounded-2xl px-7 py-6">
+                        <div className="presentation-note">
                             <span className="hand-note text-lg sm:text-xl">
                                 {language === 'ro' ? 'obiectiv' : 'objective'}
                             </span>
@@ -137,7 +132,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                     </h2>
                     <p className="mt-4 max-w-[760px] text-lg leading-relaxed text-[#55524D] sm:text-xl">
                         {language === 'ro'
-                            ? 'Testează percepția ca om sau urmărește o demonstrație cu răspunsuri predefinite ale AI-ului.'
+                            ? 'Testează percepția ca om sau urmărește o demonstrație cu răspunsuri predefinite ale IA.'
                             : 'Take the perception test as a human or watch a walkthrough with predefined AI answers.'}
                     </p>
 
@@ -147,14 +142,14 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                             onClick={onStartHumanTest}
                             className="new-session-button px-7 py-4 text-base sm:text-lg"
                         >
-                            da testul ca om
+                            {copy.startHumanTest}
                         </button>
                         <button
                             type="button"
                             onClick={onStartAiDemo}
                             className="new-session-button px-7 py-4 text-base sm:text-lg"
                         >
-                            vezi cum da ai ul testul
+                            {copy.startAiDemo}
                         </button>
                     </div>
                 </div>
@@ -168,7 +163,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                         onClick={onBackToStart}
                         className="new-session-button"
                     >
-                        {language === 'ro' ? 'înapoi' : 'back'}
+                        {copy.back}
                     </button>
 
                     {slideIndex === 0 && (
@@ -194,7 +189,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                             type="button"
                             onClick={goPrev}
                             disabled={slideIndex === 0}
-                            aria-label={language === 'ro' ? 'Slide anterior' : 'Previous slide'}
+                            aria-label={copy.previousSlide}
                             className="new-session-button disabled:opacity-40"
                         >
                             ←
@@ -203,7 +198,7 @@ export const PresentationDeck: React.FC<PresentationDeckProps> = ({
                             type="button"
                             onClick={goNext}
                             disabled={slideIndex === TOTAL_SLIDES - 1}
-                            aria-label={language === 'ro' ? 'Slide următor' : 'Next slide'}
+                            aria-label={copy.nextSlide}
                             className="new-session-button disabled:opacity-40"
                         >
                             →

@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChallengeDefinition } from '../../types/challenge.types';
+import type { ChallengeOption } from '../../types/challenge.types';
 import { getCopy, Language } from '../../i18n';
+import cafeWallImage from '../../assets/cafeWall.png';
 
 interface StimulusRendererProps {
     challenge: ChallengeDefinition;
@@ -18,16 +20,18 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
                                                                       onMediaReady,
                                                                   }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const [imageSize, setImageSize] = useState<{ url: string; ratio: number }>();
     const copy = getCopy(language);
+    const mediaUrl = challenge.mediaUrl || (challenge.category === 'CafeWall' ? cafeWallImage : undefined);
 
     useEffect(() => {
-        if (!challenge.mediaUrl) {
+        if (!mediaUrl) {
             onMediaReady();
         }
-    }, [challenge.id, challenge.mediaUrl, onMediaReady]);
+    }, [challenge.id, mediaUrl, onMediaReady]);
 
     useEffect(() => {
-        if (challenge.mediaUrl || !canvasRef.current) return;
+        if (mediaUrl || !canvasRef.current) return;
         const canvas = canvasRef.current;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -54,19 +58,6 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
             grad.addColorStop(1, 'rgba(0,0,0,0)');
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, w, h);
-        } else if (challenge.category === 'CafeWall') {
-            const rows = 8;
-            const rowH = h / rows;
-            const tileW = 48;
-            const offsets = [0, 14, 28, 14, 0, 14, 28, 14];
-            for (let r = 0; r < rows; r++) {
-                for (let c = -1; c < w / tileW + 2; c++) {
-                    ctx.fillStyle = c % 2 === 0 ? '#111827' : '#f8fafc';
-                    ctx.fillRect(c * tileW + offsets[r], r * rowH, tileW, rowH - 2);
-                }
-                ctx.fillStyle = '#808080';
-                ctx.fillRect(0, (r + 1) * rowH - 2, w, 2);
-            }
         } else if (challenge.category === 'Dotill') {
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, w, h);
@@ -133,13 +124,13 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
             ctx.fillStyle = '#94a3b8';
             ctx.font = '14px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(`Stimulus Asset: ${challenge.category}`, w / 2, h / 2);
+            ctx.fillText(copy.unsupportedStimulus, w / 2, h / 2);
         }
 
         return () => {
             if (animId) cancelAnimationFrame(animId);
         };
-    }, [challenge]);
+    }, [challenge, copy.unsupportedStimulus, mediaUrl]);
 
     const toggleDotZone = (zoneId: number) => {
         const currentPoints: number[] = answerValue?.points ?? [];
@@ -157,71 +148,86 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({
         onAnswerChange({ panels: updated, none: false });
     };
 
+    const ratio = imageSize && imageSize.url === mediaUrl ? imageSize.ratio : 1;
+    const panelOptions: ChallengeOption[] = challenge.expectedConfig?.panelOptions ?? challenge.options ??
+        [1, 2, 3, 4].map((id) => ({ value: String(id), label: `${language === 'ro' ? 'Panoul' : 'Panel'} ${id}` }));
+
     return (
-        <div className="relative flex w-full max-w-[540px] items-center justify-center">
-            {challenge.mediaUrl ? (
-                <img
-                    key={challenge.id}
-                    src={challenge.mediaUrl}
-                    alt={copy.stimulusAlt}
-                    draggable={false}
-                    onLoad={onMediaReady}
-                    style={{
-                        maxWidth: '540px',
-                        maxHeight: '540px',
-                    }}
-                    className="block h-auto w-auto max-h-[540px] max-w-full object-contain select-none"
-                />
-            ) : (
-                <canvas
-                    key={challenge.id}
-                    ref={canvasRef}
-                    width={520}
-                    height={520}
-                    className="block h-auto w-full max-w-[520px]"
-                />
-            )}
+        <div className="stimulus-content" style={{ maxInlineSize: `calc(85svh * ${ratio})` }}>
+            <div className="stimulus-media">
+                {mediaUrl ? (
+                    <img
+                        key={challenge.id}
+                        src={mediaUrl}
+                        alt={copy.stimulusAlt}
+                        draggable={false}
+                        onLoad={({ currentTarget }) => {
+                            if (currentTarget.naturalHeight) {
+                                setImageSize({ url: mediaUrl, ratio: currentTarget.naturalWidth / currentTarget.naturalHeight });
+                            }
+                            onMediaReady();
+                        }}
+                    />
+                ) : (
+                    <canvas
+                        key={challenge.id}
+                        ref={canvasRef}
+                        width={520}
+                        height={520}
+                    />
+                )}
 
-            {challenge.category === 'Dotill' && (
-                <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 p-8">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => {
-                        const isSelected = (answerValue?.points ?? []).includes(num);
-                        return (
-                            <div key={num} className="flex items-center justify-center">
+                {challenge.category === 'Dotill' && (
+                    <div className="dot-zone-overlay pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => {
+                            const isSelected = (answerValue?.points ?? []).includes(num);
+                            return (
+                                <div key={num} className="flex items-center justify-center">
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleDotZone(num)}
+                                        className={`pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold transition-all ${
+                                            isSelected
+                                                ? 'scale-110 border-[#18181B] bg-[#18181B] text-white'
+                                                : 'border-[#77736B] bg-[#FCFBF9] text-[#18181B] hover:bg-[#E9E6DF]'
+                                        }`}
+                                    >
+                                        {num}
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {challenge.category === 'DakinPexc' && (
+                    <div className="dakin-panel-overlay" role="group" aria-label={copy.selectablePanels}>
+                        {panelOptions.slice(0, 4).map((option) => {
+                            const selected = (answerValue?.panels ?? []).includes(option.value);
+                            return (
                                 <button
+                                    key={option.value}
                                     type="button"
-                                    onClick={() => toggleDotZone(num)}
-                                    className={`pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold transition-all ${
-                                        isSelected
-                                            ? 'scale-110 border-[#18181B] bg-[#18181B] text-white'
-                                            : 'border-[#77736B] bg-[#FCFBF9] text-[#18181B] hover:bg-[#E9E6DF]'
-                                    }`}
+                                    aria-label={option.label}
+                                    aria-pressed={selected}
+                                    onClick={() => toggleDakinPanel(option.value)}
+                                    className={selected ? 'is-selected' : ''}
                                 >
-                                    {num}
+                                    <span>#{option.value}</span>
                                 </button>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
-
-            {challenge.category === 'DakinPexc' && (
-                <div className="dakin-panel-overlay" aria-label={language === 'ro' ? 'Panouri vizuale selectabile' : 'Selectable visual panels'}>
-                    {(challenge.options ?? [1, 2, 3, 4].map((id) => ({ value: String(id), label: `Panel ${id}` }))).slice(0, 4).map((option) => {
-                        const selected = (answerValue?.panels ?? []).includes(option.value);
-                        return (
-                            <button
-                                key={option.value}
-                                type="button"
-                                aria-label={option.label}
-                                aria-pressed={selected}
-                                onClick={() => toggleDakinPanel(option.value)}
-                                className={selected ? 'is-selected' : ''}
-                            >
-                                <span>#{option.value}</span>
-                            </button>
-                        );
-                    })}
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+            {challenge.category === 'CCOB' && (
+                <div className="stimulus-labels font-data mt-4 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.14em] text-[#55524D]">
+                    <span className="border-l-2 border-[#18181B] pl-2">
+                        {copy.left}
+                    </span>
+                    <span className="border-r-2 border-[#18181B] pr-2">
+                        {copy.right}
+                    </span>
                 </div>
             )}
         </div>

@@ -4,7 +4,7 @@ import {
     ChallengeOption,
     ChallengeResponsePayload,
 } from '../types/challenge.types';
-import { Language } from '../i18n';
+import { getChallengeName, getCopy, Language } from '../i18n';
 
 const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:8000';
@@ -87,7 +87,7 @@ export interface SessionResponse {
 
 const CATEGORY_PROMPTS: Record<string, string> = {
     Blackhole: 'Privește centrul fiecărui panou timp de aproximativ 2 secunde. În care panou centrul pare să se deschidă sau să se miște cel mai mult?',
-    CafeWall: 'Privește cele două linii evidențiate. La care capăt par să fie cel mai apropiate?',
+    CafeWall: 'Privește cele două linii marcate cu puncte la margini. La care capăt par să fie cel mai apropiate?',
     Chromatic: 'Urmărește animația, apoi selectează paleta care corespunde cel mai bine culorilor percepute.',
     DakinPexc: 'Selectează toate panourile în care cele două regiuni gri marcate par să aibă nuanțe diferite.',
     Dotill: 'Privește grila în mod natural. Selectează toate punctele numerotate care par să se estompeze sau să dispară.',
@@ -98,6 +98,7 @@ const CATEGORY_PROMPTS: Record<string, string> = {
     KineticCamouflage: 'Urmărește grila punctată timp de 3 secunde, fără să pui animația pe pauză. Ce obiect real percepi deplasându-se prin imagine și cât de clară este forma definită prin mișcare?',
     Whiteill: 'Compară Bara A cu Bara B. Care pare mai deschisă și cu cât?',
     CCOB: 'Compară luminozitatea generală a părții stângi cu cea a părții drepte. Deplasează indicatorul pentru a arăta care parte pare, în ansamblu, mai luminoasă.',
+    DynamicShape: 'Privește animația. Ce obiect sau ce formă distingi?',
 };
 
 const CATEGORY_OPTION_LABELS: Record<string, Record<string, string>> = {
@@ -119,6 +120,12 @@ const CATEGORY_OPTION_LABELS: Record<string, Record<string, string>> = {
     KineticCamouflage: {
         airplane: 'Avion', car: 'Mașină', cat: 'Pisică', none: 'Niciun obiect ascuns',
         sailboat: 'Velier', star: 'Stea', tree: 'Copac', umbrella: 'Umbrelă',
+    },
+    DynamicShape: {
+        apple: 'Măr', bell: 'Clopoțel', camera: 'Cameră foto', carrot: 'Morcov',
+        crown: 'Coroană', fish: 'Pește', glasses: 'Ochelari', hammer: 'Ciocan',
+        heart: 'Inimă', home: 'Casă', key: 'Cheie', plane: 'Avion', ship: 'Navă',
+        star: 'Stea', tree_pine: 'Brad', no_clear_shape: 'Nu disting nicio formă clară',
     },
 };
 
@@ -172,6 +179,7 @@ const SLIDER_COPY: Record<string, Pick<BackendSliderConfig, 'label' | 'leftLabel
         leftLabel: 'Complet ascuns / imposibil de distins',
         rightLabel: 'Recunoscut imediat și clar în mișcare',
     },
+    Eyecolour: { label: 'Nivel de încredere (opțional)' },
 };
 
 export function resolveAssetUrl(url?: string | null): string | undefined {
@@ -194,31 +202,24 @@ function mapOptions(
     language: Language = 'ro'
 ): ChallengeOption[] | undefined {
     if (!Array.isArray(list) || list.length === 0) return undefined;
-    const mapped = list
+    return list
         .map((item) => {
-            const val = item.value ?? item.id ?? '';
-            return {
-                value: String(val),
-                label:
-                    language === 'ro'
-                        ? CATEGORY_OPTION_LABELS[category ?? '']?.[String(val)] ??
-                            OPTION_LABELS[String(val)] ??
-                            (category === 'Chromatic' ? `Mostra ${String(val)}` : item.label)
-                        : item.label,
-            };
+            const value = String(item.value ?? item.id ?? '');
+            let label = item.label;
+            if (category === 'KineticCamouflage' && value === 'none' && language === 'en') {
+                label = 'No hidden object';
+            }
+            if (language === 'ro') {
+                label = CATEGORY_OPTION_LABELS[category ?? '']?.[value]
+                    ?? OPTION_LABELS[value.toLowerCase()]
+                    ?? label;
+            }
+            if (category === 'DakinPexc') {
+                label = `${language === 'ro' ? 'Panoul' : 'Panel'} ${value.match(/\d+$/)?.[0] ?? value}`;
+            }
+            return { value, label };
         })
         .filter((opt) => opt.value.length > 0);
-
-    if (category === 'DakinPexc') {
-        return mapped
-            .map((opt) => ({
-                ...opt,
-                label: `${language === 'ro' ? 'Panoul' : 'Panel'} ${opt.value}`,
-            }))
-            .sort((a, b) => Number(a.value) - Number(b.value));
-    }
-
-    return mapped;
 }
 
 function normalizeInputType(rawType: string | undefined, category: string): ChallengeInputType {
@@ -268,9 +269,12 @@ export function mapBackendChallengeToDefinition(
         raw.assets && raw.assets.length > 0 ? raw.assets[0]?.url : undefined;
     const mediaUrl = resolveAssetUrl(raw.media_url ?? raw.mediaUrl ?? primaryAssetUrl);
 
-    const options =
+    const optionsInAssetOrder =
         mapOptions(inputCfg.options, raw.category, language) ??
         mapOptions(raw.options, raw.category, language);
+    const options = raw.category === 'DakinPexc'
+        ? optionsInAssetOrder?.slice().sort((a, b) => Number(a.value) - Number(b.value))
+        : optionsInAssetOrder;
 
     const secondaryOptions =
         mapOptions(inputCfg.secondary_options ?? inputCfg.secondaryOptions, raw.category, language) ??
@@ -308,7 +312,6 @@ export function mapBackendChallengeToDefinition(
 
     const promptText = language === 'ro'
         ? CATEGORY_PROMPTS[raw.category]
-            ?? raw.prompt
             ?? 'Analizează stimulul vizual și alege răspunsul.'
         : raw.prompt ?? 'Analyze the visual stimulus and choose an answer.';
 
@@ -317,10 +320,9 @@ export function mapBackendChallengeToDefinition(
         challenge_id: raw.challenge_id,
         category: raw.category,
         title:
-            raw.title ??
             (indexLabel
                 ? `${language === 'ro' ? 'Verificare vizuală' : 'Visual check'} ${indexLabel.current} / ${indexLabel.total}`
-                : raw.category),
+                : getChallengeName(raw.category, language)),
         prompt: promptText,
         inputType: resolvedInputType,
         mediaType:
@@ -334,7 +336,8 @@ export function mapBackendChallengeToDefinition(
         swatches,
         sliderConfig,
         expectedConfig: {
-            noneLabel: inputCfg.none_label,
+            panelOptions: raw.category === 'DakinPexc' ? optionsInAssetOrder : undefined,
+            noneLabel: inputCfg.none_label && (language === 'ro' ? getCopy(language).nonePanels : inputCfg.none_label),
             submissionField: inputCfg.submission_field,
             assets: raw.assets,
             points: inputCfg.points,
@@ -420,15 +423,11 @@ export function normalizePayloadForBackend(
 
 export async function startNewSession(options?: {
     totalTests?: number;
-    minPassesRequired?: number;
     maxTimePerTestSec?: number;
     language?: Language;
 }): Promise<SessionResponse> {
     const body: Record<string, any> = {};
     if (typeof options?.totalTests === 'number') body.total_tests = options.totalTests;
-    if (typeof options?.minPassesRequired === 'number') {
-        body.min_passes_required = options.minPassesRequired;
-    }
     if (typeof options?.maxTimePerTestSec === 'number') {
         body.max_time_per_test_sec = options.maxTimePerTestSec;
     }
@@ -453,6 +452,7 @@ export async function startNewSession(options?: {
 
 export async function submitSessionAnswer(
     sessionId: string,
+    currentTest: number,
     submission: ChallengeResponsePayload,
     language: Language = 'ro'
 ): Promise<SessionResponse> {
@@ -468,6 +468,7 @@ export async function submitSessionAnswer(
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                current_test: currentTest,
                 payload: normalizedPayload,
                 response_time_ms: responseTimeMs,
             }),

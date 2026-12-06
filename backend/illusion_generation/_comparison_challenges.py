@@ -36,8 +36,8 @@ def panel_grid(size: tuple[int, int], labels: list[str]) -> tuple[Image.Image, l
     return canvas, origins
 
 
-def _panels(size: tuple[int, int], noun: str, args: dict) -> Image.Image:
-    canvas, origins = panel_grid(size, [f"{noun} {index}" for index in range(1, 4)])
+def _panels(size: tuple[int, int], args: dict) -> Image.Image:
+    canvas, origins = panel_grid(size, ["1", "2", "3"])
     args["panel_origins"] = origins
     args["panel_size"] = list(size)
     return canvas
@@ -68,76 +68,58 @@ def blackhole(rng: np.random.Generator, work: Path) -> tuple[Image.Image, dict]:
     layers = {"illusion": target, "flat_dark": np.where(lattice, dark, flat),
               "reversed_gradient": np.where(lattice, dark, reversed_gradient)}
     args = _ordered_roles(rng, list(layers), "panel", 0.25)
-    canvas = _panels((size, size), "Panel", args)
+    canvas = _panels((size, size), args)
     for role, origin in zip(args["panel_order"], args["panel_origins"]):
         canvas.paste(Image.fromarray(layers[role]).convert("RGB"), origin)
     return canvas, {**args, "lattice_spacing": radius * frequency, "lattice_phase": [0, 0],
                     "dot_radius": radius, "dark": dark, "library_args": settings}
 
 
-def relative_luminance(rgb: tuple[int, int, int] | list[int]) -> float:
-    srgb = np.asarray(rgb, dtype=float) / 255
-    linear = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
-    return float(linear @ [0.2126, 0.7152, 0.0722])
-
-
-def tint_cafewall_mortar(field: Image.Image, centres: list[int], width: int,
-                       twin: bool) -> tuple[int, int, int]:
-    # Keep the gray-line tint close to the gray mortar's luminance. For twins,
-    # use a pale tint that stays brighter than the light bricks.
-    color = (215, 255, 200) if twin else (34, 142, 176)
-    for centre in centres:
-        top = centre - width // 2
-        field.paste(color, (0, top, field.width, top + width))
-    return color
-
-
 def cafewall(rng: np.random.Generator, work: Path) -> tuple[Image.Image, dict]:
-    width, row_count = 800, 9
-    source_row_height = 80
-    row_heights = rng.permutation((50, 52, 54, 55, 56, 57, 58, 60, 62)).tolist()
-    mortar_centres = [0, *np.cumsum(row_heights).tolist()]
+    size, row_height, margin = 1200, 80, 36
     mortar_width, normal_mortar = 5, 128
+    row_count = int(rng.integers(12, 16))
+    height = row_count * row_height
+    source_period = 200
+    brick_period = int(rng.choice((176, 188, 200, 212, 224)))
     twin = bool(rng.integers(4) == 0)
-    dark = int(rng.integers(0, 13))
-    light = int(rng.integers(190, 211) if twin else rng.integers(241, 256))
-    tints = ((16, 5, -12), (13, -7, 9), (-14, 6, 14), (-9, 14, -5))
-    tint = tints[int(rng.integers(len(tints)))]
-    dark_rgb = tuple(max(0, dark + shift // 2) for shift in tint)
-    light_rgb = tuple(min(255, light + shift) for shift in tint)
-    mortar = 255 if twin else normal_mortar
+    dark = int(rng.choice((0, 8, 16)))
+    light = int(rng.choice((190, 200, 210) if twin else (240, 248, 255)))
+    mortar = 255 if twin else int(rng.choice((116, normal_mortar, 140)))
     row = int(rng.integers(1, row_count - 1))
     mirror = bool(rng.integers(2))
-    crop_width = int(rng.integers(672, 729))
-    crop_x = int(rng.integers(0, 161))
-    # Sorceress passes these colors directly to OpenCV in BGR order.
-    settings = {"dimension": 1120, "resize": False, "brickcolor": light_rgb[::-1], "bgcolor": dark_rgb[::-1]}
+    phase = int(rng.integers(source_period))
+    settings = {"dimension": size, "resize": False, "brickcolor": (light,) * 3, "bgcolor": (dark,) * 3}
     output = work / "cafewall"
     sc.cafeWall(str(output), **settings)
-    crop = (crop_x, 0, crop_x + crop_width, row_count * source_row_height)
+    # Sample the repeating source horizontally to vary brick width equally across rows.
+    source_columns = (np.arange(size) * source_period // brick_period - phase) % source_period
     with Image.open(output.with_suffix(".png")) as image:
-        pixels = np.array(image.crop(crop).convert("RGB"))
-    # Trim the brick interiors while preserving the original mortar on both edges.
-    rows = pixels.reshape(row_count, source_row_height, crop_width, 3)
-    shortened = [np.concatenate((strip[:pitch // 2], strip[-(pitch - pitch // 2):]))
-                 for strip, pitch in zip(rows, row_heights)]
-    pixels = np.concatenate(shortened)
-    if twin:
-        pixels[(pixels == normal_mortar).all(axis=2)] = mortar
+        pixels = np.asarray(image.convert("L"))[:height, source_columns]
+    if mortar != normal_mortar:
+        pixels[pixels == normal_mortar] = mortar
     if mirror:
         pixels = pixels[:, ::-1]
+
+    marker_rgb = (200, 0, 0)
+    canvas = Image.new("RGB", (size + 2 * margin, height), "white")
+    canvas.paste(Image.fromarray(pixels), (margin, 0))
+    mortar_centres = list(range(0, height, row_height))
+    highlighted_lines = [row, row + 1]
+    draw = ImageDraw.Draw(canvas)
+    for line in highlighted_lines:
+        y = mortar_centres[line]
+        for x in (margin // 2, canvas.width - 1 - margin // 2):
+            draw.ellipse((x - 7, y - 7, x + 7, y + 7), fill=marker_rgb)
 
     # Sorceress shifts every odd row right relative to its neighbors.
     narrower_left = bool(row % 2) != mirror
     correct = "same" if twin else ("left" if narrower_left else "right")
-    field = Image.fromarray(pixels).resize((width, mortar_centres[-1]), Image.Resampling.NEAREST)
-    highlight_rgb = tint_cafewall_mortar(field, mortar_centres[row:row + 2], mortar_width, twin)
-    return field, {"correct_option": correct, "twin": twin, "highlighted_row": row,
-                    "highlighted_lines": [row, row + 1], "mirror_x": mirror, "crop": list(crop),
-                    "row_heights": row_heights, "mortar_centres": mortar_centres,
-                    "source_row_height": source_row_height, "horizontal_scale": width / crop_width,
-                    "mortar_width": mortar_width, "dark_rgb": dark_rgb, "light_rgb": light_rgb,
-                    "mortar": mortar, "highlight_rgb": highlight_rgb, "library_args": settings,
+    return canvas, {"correct_option": correct, "twin": twin, "highlighted_row": row,
+                    "highlighted_lines": highlighted_lines, "mirror_x": mirror, "phase_x": phase,
+                    "row_count": row_count, "brick_period": brick_period, "marker_rgb": marker_rgb,
+                    "field_margin": margin, "mortar_centres": mortar_centres, "mortar_width": mortar_width,
+                    "dark": dark, "light": light, "mortar": mortar, "library_args": settings,
                     "answer_space": {"chance_baseline": 1 / 3}}
 
 
@@ -150,7 +132,7 @@ def enigma(rng: np.random.Generator, work: Path) -> tuple[Image.Image, dict]:
                 "circle1": ring_color, "circle2": ring_color, "centercircle": background, "gif": False}
     roles = ["illusion", "spokes_only", "rings_only"]
     args = _ordered_roles(rng, roles, "panel", 0.125)
-    canvas = _panels((size, size), "Panel", args)
+    canvas = _panels((size, size), args)
     for role, origin in zip(roles, args["panel_origins"]):
         output = work / role
         if role == "spokes_only":
@@ -189,7 +171,7 @@ def footsteps(rng: np.random.Generator, _work: Path) -> tuple[list[Image.Image],
     indices = {color: index for index, color in enumerate(colors)}
 
     args = _ordered_roles(rng, ["illusion", *plain], "loop", 0.25)
-    template = _panels((width, height), "Loop", args).quantize(palette=palette, dither=Image.Dither.NONE)
+    template = _panels((width, height), args).quantize(palette=palette, dither=Image.Dither.NONE)
     surface = pygame.Surface((width, height))
     frames = []
     frame_count = width // speed
