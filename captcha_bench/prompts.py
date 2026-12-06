@@ -1,15 +1,11 @@
 import json
 import re
 
-MASTER_PROMPT = (
-    "You are taking a visual perception test. "
-    "Look carefully at the image(s) and follow the formatting instructions strictly."
-)
 
 def build_prompt(challenge: dict) -> str:
     itype = challenge["input_type"]
     cfg = challenge["input_config"]
-    lines = [MASTER_PROMPT, "",challenge["prompt"], challenge.get("instruction_hint", "")]
+    lines = [challenge["prompt"], challenge.get("instruction_hint", "")]
 
     if itype == "single_select":
         opts = "\n".join(f'- "{o["id"]}": {o["label"]}' for o in cfg["options"])
@@ -18,13 +14,23 @@ def build_prompt(challenge: dict) -> str:
             '\nRespond ONLY with valid JSON: {"option": "<option_id>"}',
         ]
 
-    elif itype == "radio_plus_slider":
+    elif itype in ("radio_plus_slider", "radio_plus_count_estimate"):
         opts = "\n".join(f'- "{o["id"]}": {o["label"]}' for o in cfg["options"])
         s = cfg["slider"]
         lines += [
             f"\nOptions:\n{opts}",
             f'\nSlider "{s["label"]}": integer from {s["min"]} to {s["max"]}.',
             '\nRespond ONLY with valid JSON: {"option": "<option_id>", "slider": <int>}',
+        ]
+
+    elif itype == "comparative_slider":
+        s = cfg["slider"]
+        lines += [
+            f'\nSlider "{s["label"]}": number from {s["min"]} to {s["max"]} (step {s.get("step", 1)}).',
+            f'- Negative ({s["min"]}): {s.get("left_label", "Left")}',
+            f'- Center (0): {s.get("center_label", "Equal")}',
+            f'- Positive ({s["max"]}): {s.get("right_label", "Right")}',
+            '\nRespond ONLY with valid JSON: {"slider": <number>}',
         ]
 
     elif itype == "swatch_selector":
@@ -35,13 +41,14 @@ def build_prompt(challenge: dict) -> str:
             '\nRespond ONLY with valid JSON: {"option": "<A|B|C|D>"}',
         ]
 
-    elif itype == "multi_select_image_grid":
+    elif itype in ("multi_select", "multi_select_image_grid"):
         opts = "\n".join(f'- "{o["id"]}": {o["label"]}' for o in cfg["options"])
         field = cfg.get("submission_field", "selected_panels")
+        example_id = cfg["options"][0]["id"]
         lines += [
-            f"\nPanels:\n{opts}",
-            f'If none apply, set "option": "none" and "{field}": [].',
-            f'\nRespond ONLY with valid JSON: {{"option": null, "{field}": ["1", "3"]}}',
+            f"\nOptions:\n{opts}",
+            f'Select one or more IDs. If none apply, set "option": "none" and "{field}": [].',
+            f'\nRespond ONLY with valid JSON: {{"option": null, "{field}": ["{example_id}"]}}',
         ]
 
     elif itype == "interactive_canvas_points":
@@ -69,7 +76,10 @@ def parse_model_json(raw_text: str, challenge: dict) -> dict:
     field = cfg.get("submission_field")
     if field and isinstance(ans.get(field), list):
         vals = [str(v) for v in ans[field]]
-        if cfg.get("selection_order") == "ascending":
+        if "none" in vals:
+            ans["option"] = "none"
+            vals = []
+        elif cfg.get("selection_order") == "ascending":
             vals = sorted(vals, key=lambda x: int(x) if x.isdigit() else x)
         ans[field] = vals
     return ans
