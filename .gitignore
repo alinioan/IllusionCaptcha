@@ -33,3 +33,18 @@ __pycache__/
 /illusion.png
 /illusions/
 /backend/illusion_generation/illusions/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Benchmark outputs
+# captcha_results.csv
+
+# Optional: uncomment if your media folder is large or regenerated per run
+# assets/
