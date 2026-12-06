@@ -50,21 +50,34 @@
     line-height: .87;
 }
 
+.deck-cover-logo {
+    min-width: 0;
+    border: 2px solid #161615;
+    border-radius: 14px;
+    background: #fffdfb;
+    padding: clamp(10px, 1.8vw, 22px);
+}
+
+.deck-cover-logo > div {
+    display: grid;
+    place-items: center;
+    padding: clamp(16px, 2.8vw, 36px) clamp(10px, 2vw, 26px);
+    background: #f5efef;
+}
+
+.deck-cover .brand-home {
+    max-width: 100%;
+    padding: clamp(12px, 2vw, 24px) clamp(12px, 3vw, 38px);
+    font-size: clamp(1.25rem, 3vw, 3rem);
+    line-height: 1;
+    letter-spacing: -.04em;
+}
+
 .deck-lead {
     max-width: 42ch;
     margin-top: 20px;
     font-size: clamp(1.05rem, 1.8vw, 1.45rem);
     line-height: 1.5;
-}
-
-.deck-cover-image {
-    width: min(100%, 48svh, 29rem);
-    aspect-ratio: 1;
-    justify-self: center;
-    border: 2px solid #161615;
-    border-radius: 50%;
-    background: #fffdfb;
-    box-shadow: 10px 10px 0 #d9cdfa;
 }
 
 .deck-authors {
@@ -133,8 +146,27 @@
 .deck-gallery,
 .deck-pipeline {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(12px, 2vw, 24px);
+}
+
+.deck-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.deck-slide-2 .deck-title,
+.deck-slide-4 .deck-title {
+    max-width: none;
+    font-size: clamp(2.4rem, 4.65vw, 4.35rem);
+}
+
+.deck-slide-2 .deck-title::after,
+.deck-slide-4 .deck-title::after {
+    content: '';
+    display: block;
+    width: 3rem;
+    height: 4px;
+    margin-top: 16px;
+    background: #7040c4;
 }
 
 .deck-gallery figure,
@@ -147,13 +179,15 @@
 
 .deck-gallery figure {
     overflow: hidden;
+    padding: 10px 10px 4px;
 }
 
 .deck-gallery img {
     width: 100%;
     height: clamp(9rem, 35svh, 19rem);
     object-fit: contain;
-    border-bottom: 1.5px solid #161615;
+    border-radius: 12px;
+    padding: 8px;
     background: #f3eff7;
 }
 
@@ -164,6 +198,14 @@
 .deck-gallery p,
 .deck-pipeline p {
     font-size: .875rem;
+}
+
+.deck-gallery figcaption h2 {
+    font-size: clamp(1rem, 1.6vw, 1.3rem);
+}
+
+.deck-gallery figcaption p {
+    font-size: clamp(.875rem, 1.25vw, 1rem);
 }
 
 .deck-pipeline {
@@ -206,17 +248,28 @@
 }
 
 .deck-benchmark {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     align-items: stretch;
 }
 
 .deck-score {
     display: grid;
     align-content: center;
-    gap: 8px;
+    gap: clamp(14px, 2vw, 28px);
     padding: clamp(20px, 3vw, 34px);
     border: 1.5px solid #161615;
     border-radius: 16px 21px 16px 19px;
     background: #e7d8ff;
+}
+
+.deck-score h2,
+.deck-chart h2 {
+    font-size: clamp(1.1rem, 1.8vw, 1.4rem);
+}
+
+.deck-score p:last-child {
+    max-width: 24ch;
+    font-size: clamp(1rem, 1.6vw, 1.25rem);
 }
 
 .deck-score-value {
@@ -233,8 +286,8 @@
 
 .deck-chart ul {
     display: grid;
-    gap: 12px;
-    margin-top: 14px;
+    gap: clamp(14px, 1.9vw, 24px);
+    margin-top: 18px;
 }
 
 .deck-chart li > div:first-child {
@@ -242,13 +295,12 @@
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 4px;
-    font-size: .875rem;
+    font-size: clamp(.875rem, 1.4vw, 1.05rem);
 }
 
 .deck-chart-track {
     height: 8px;
     overflow: hidden;
-    border-radius: 999px;
     background: #ece5f6;
 }
 
@@ -256,6 +308,14 @@
     display: block;
     height: 100%;
     background: #7040c4;
+}
+
+.deck-chart strong {
+    white-space: nowrap;
+}
+
+.deck-chart .deck-source {
+    margin-top: 22px;
 }
 
 .deck-conclusion {
@@ -313,6 +373,10 @@
 }
 
 @media (max-width: 790px) {
+    .deck-gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .deck-pipeline {
         grid-template-columns: minmax(0, 1fr);
         gap: 24px;
@@ -353,19 +417,21 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .deck-cover-image {
-        width: min(100%, 15rem);
+    .deck-gallery img {
+        height: min(42vw, 14rem);
     }
 
+    .deck-actions button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 410px) {
     .deck-gallery {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .deck-gallery img {
         height: min(62vw, 14rem);
-    }
-
-    .deck-actions button {
-        width: 100%;
     }
 }

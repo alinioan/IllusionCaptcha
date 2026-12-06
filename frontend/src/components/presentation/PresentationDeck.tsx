@@ -4,11 +4,11 @@ import reactLogo from '../../assets/presentation/react.png';
 import sorceressLogo from '../../assets/presentation/sorceress.png';
 import generatedCafeWall from '../../assets/presentation/generated-cafe-wall.png';
 import generatedWhite from '../../assets/presentation/generated-white.png';
-import blackhole from '../../assets/blackhole.png';
 import cafeWall from '../../assets/cafeWall.png';
 import dakinBex from '../../assets/dakinPex.png';
-import enigma from '../../assets/enigma.png';
-import { formatNumber, getCopy, Language } from '../../i18n';
+import kineticCamouflage from '../../assets/presentation/kinetic-camouflage.gif';
+import { getCopy, Language } from '../../i18n';
+import { HomeLogo } from '../common/HomeLogo';
 import './PresentationDeck.css';
 
 interface PresentationDeckProps {
@@ -42,18 +42,17 @@ const copyByLanguage = {
         cafePrompt: 'Urmărește liniile dintre rânduri. Par paralele?',
         dakinAlt: 'Două modele cu zone gri pe fundaluri diferite',
         dakinPrompt: 'Compară zonele gri. Par la fel de luminoase?',
-        enigmaAlt: 'Cercuri colorate suprapuse peste raze contrastante',
-        enigmaPrompt: 'Privește centrul. Cercurile par să se miște?',
+        kineticAlt: 'Model animat de puncte în care se poate distinge o siluetă în mișcare',
+        kineticPrompt: 'Ce obiect se mișcă printre pixeli?',
         pipeline: [
             { title: 'Sorceress + randomizare', description: 'Variază parametrii vizuali pentru fiecare tip de iluzie.' },
             { title: 'Iluzii optice', description: 'Salvează variantele generate ca imagini PNG și animații GIF.' },
             { title: 'Server FastAPI', description: 'Alege probele și evaluează răspunsurile.' },
             { title: 'Frontend React', description: 'Afișează probele și trimite răspunsurile.' },
         ],
-        passed: 'probe trecute',
-        of: 'din',
+        simulation: 'Rata de trecere a testului într-o simulare',
         benchmark: 'Rezultate pe categorii selectate',
-        source: 'Sursă: captcha_bench/captcha_results.csv · 10 categorii',
+        source: 'Sursă: captcha_results.csv · 10 categorii',
         finding: 'Gemma 3 4B a trecut aproximativ un sfert dintre probe. Performanța a variat mult de la o iluzie la alta.',
         nextSteps: 'Dezvoltare ulterioară',
         nextStepsText: 'Putem extinde prototipul prin algoritmi de generare procedurală mai sofisticați și noi tipuri de iluzii optice.',
@@ -81,18 +80,17 @@ const copyByLanguage = {
         cafePrompt: 'Follow the lines between the rows. Do they look parallel?',
         dakinAlt: 'Two patterns with gray regions on different backgrounds',
         dakinPrompt: 'Compare the gray regions. Do they look equally bright?',
-        enigmaAlt: 'Colored rings over contrasting spokes',
-        enigmaPrompt: 'Look at the center. Do the rings seem to move?',
+        kineticAlt: 'Animated dot pattern that can reveal a moving silhouette',
+        kineticPrompt: 'What object is moving among the pixels?',
         pipeline: [
             { title: 'Sorceress + randomization', description: 'Varies the visual parameters for each type of illusion.' },
             { title: 'Optical illusions', description: 'Saves generated variants as PNG images and GIF animations.' },
             { title: 'FastAPI server', description: 'Selects challenges and scores answers.' },
             { title: 'React frontend', description: 'Displays challenges and submits answers.' },
         ],
-        passed: 'challenges passed',
-        of: 'of',
+        simulation: 'Test pass rate estimated with',
         benchmark: 'Results for selected categories',
-        source: 'Source: captcha_bench/captcha_results.csv · 10 categories',
+        source: 'Source: captcha_results.csv · 10 categories',
         finding: 'Gemma 3 4B passed about a quarter of the challenges. Performance varied widely across illusions.',
         nextSteps: 'Future development',
         nextStepsText: 'We can extend the prototype with more sophisticated procedural generation algorithms and new kinds of optical illusions.',
@@ -101,15 +99,14 @@ const copyByLanguage = {
     },
 };
 
-// Snapshot of the passed column in captcha_bench/captcha_results.csv.
+// Results shown in the revised presentation.
 const benchmark = {
-    passed: 53,
-    total: 200,
+    simulatedPassRate: 1.10,
     categories: [
         { name: 'Footsteps', passed: 20, total: 20 },
-        { name: 'Dakin–Bex', passed: 14, total: 20 },
-        { name: 'Café Wall', passed: 8, total: 20 },
-        { name: 'Enigma', passed: 0, total: 20 },
+        { name: 'Grid2', passed: 20, total: 20 },
+        { name: 'Kinetic Camouflage', passed: 4, total: 20 },
+        { name: 'Whiteill', passed: 0, total: 20 },
     ],
 };
 
@@ -153,7 +150,7 @@ export function PresentationDeck({
     const examples = [
         { name: 'Café Wall', image: cafeWall, alt: content.cafeAlt, prompt: content.cafePrompt },
         { name: 'Dakin–Bex', image: dakinBex, alt: content.dakinAlt, prompt: content.dakinPrompt },
-        { name: 'Enigma', image: enigma, alt: content.enigmaAlt, prompt: content.enigmaPrompt },
+        { name: 'Kinetic Camouflage', image: kineticCamouflage, alt: content.kineticAlt, prompt: content.kineticPrompt },
     ];
 
     const heading = <h1 id="presentation-heading" className="deck-title">{content.titles[slide]}</h1>;
@@ -170,7 +167,11 @@ export function PresentationDeck({
                                 {teamMembers.map((member) => <li key={member}>{member}</li>)}
                             </ul>
                         </div>
-                        <img className="deck-cover-image" src={blackhole} alt="" />
+                        <div className="deck-cover-logo">
+                            <div>
+                                <HomeLogo as="div" language={language} onClick={onBackToStart} />
+                            </div>
+                        </div>
                     </div>
                 )}
 
@@ -239,9 +240,11 @@ export function PresentationDeck({
                             <div className="deck-score">
                                 <h2>Gemma 3 4B</h2>
                                 <p className="deck-score-value">
-                                    {formatNumber(100 * benchmark.passed / benchmark.total, language)}%
+                                    {benchmark.simulatedPassRate.toFixed(2)}%
                                 </p>
-                                <p>{benchmark.passed} {content.of} {benchmark.total} {content.passed}</p>
+                                <p>
+                                    {content.simulation} <strong>Monte Carlo</strong>
+                                </p>
                             </div>
                             <div className="deck-chart">
                                 <h2>{content.benchmark}</h2>
